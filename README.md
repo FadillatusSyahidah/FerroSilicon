@@ -1,118 +1,117 @@
 # FerroSilicon
 
-FerroSilicon is a native macOS development stack tailored for Apple Silicon machines on macOS 14 and 15. It bundles Nginx, multi-version PHP-FPM (8.2 & 8.3), MariaDB, mkcert-backed TLS, a SwiftUI control center, and a companion CLI. Services run as user launchd agents, bind to localhost, and follow a predictable filesystem layout under `${STACK_HOME}`.
+FerroSilicon is a macOS-native LEMP stack crafted specifically for Apple Silicon developers. It provisions Nginx, dual PHP-FPM pools (8.2 & 8.3), MariaDB, mkcert-backed TLS, and a SwiftUI control center that wraps launchd agents under a single `.env` contract.
 
 ## Features
 
-- **Nginx** with mirrored `sites-available/sites-enabled`, automatic TLS, and logs in `${STACK_HOME}/var/log/nginx`.
-- **PHP-FPM** dual pools (8.2 & 8.3) with configurable process manager settings and per-version sockets/logs in `${STACK_HOME}/var/run` and `${STACK_HOME}/var/log/php-fpm`.
-- **MariaDB** local-only instance using `${STACK_HOME}/var/db` with tuned InnoDB settings.
-- **mkcert** automation for certificates stored in `${STACK_HOME}/etc/ssl`.
-- **SwiftUI control center** (`App/FerroSilicon.xcodeproj`) and **CLI** (`scripts/ferroctl`) sharing the same `.env` contract.
-- **Launchd agents** located at `${STACK_HOME}/launchd` for nginx, MariaDB, and each PHP version.
+- **Apple Silicon only**: tuned for arm64 macOS 14/15 with `/opt/homebrew`.
+- **Launchd-managed services**: per-user agents for Nginx, MariaDB, and both PHP versions.
+- **TLS everywhere**: automatic mkcert certificates under `${STACK_HOME}/etc/ssl`.
+- **SwiftUI dashboard**: start/stop/restart services, tail logs, switch PHP, and create vhosts.
+- **`ferroctl` CLI**: safe orchestration, PHP version switching, and vhost automation.
+- **Composable configs**: templates in `config/` render into `${STACK_HOME}/etc`.
+- **Diagnostics**: `scripts/diagnose.sh` inspects binaries, ports, sockets, logs, and placeholders.
 
-## Repository Structure
+## Architecture at a Glance
 
 ```
-FerroSilicon/
-  README.md
-  LICENSE
-  .env.example
-  scripts/
-    bootstrap.sh
-    ferroctl
-    diagnose.sh
-    mkcert-setup.sh
-  config/
-    nginx/
-      nginx.conf
-      fastcgi_params
-      mime.types
-      sites-available/default.conf
-      sites-available/template.conf
-    php/8.2/php.ini
-    php/8.2/php-fpm.d/www.conf
-    php/8.3/php.ini
-    php/8.3/php-fpm.d/www.conf
-    mariadb/my.cnf
-    launchd/user/
-      dev.ferrosilicon.nginx.plist
-      dev.ferrosilicon.php82.plist
-      dev.ferrosilicon.php83.plist
-      dev.ferrosilicon.mariadb.plist
-    mkcert/hosts.txt
-  App/
-    FerroSilicon.xcodeproj
-    Sources/
-      AppMain.swift
-      Views/
-        DashboardView.swift
-        LogsView.swift
-        VhostWizardView.swift
-        SettingsView.swift
-      Services/
-        LaunchdService.swift
-        CLIService.swift
-        TailService.swift
-      Models/
-        ServiceStatus.swift
-  webroot/
-    public/index.php
-    adminer/.gitkeep
+${STACK_HOME}
+├── etc
+│   ├── nginx (nginx.conf, fastcgi_params, sites-{available,enabled})
+│   ├── php/{8.2,8.3}
+│   ├── mariadb
+│   ├── ssl (mkcert certificates)
+│   └── launchd (user agents)
+├── var
+│   ├── www (webroot + vhosts)
+│   ├── log/{nginx,php-fpm,mariadb}
+│   ├── run (sockets, pid files)
+│   └── db (MariaDB datadir)
+└── state (active PHP marker and misc runtime files)
 ```
 
-Templates under `config/` use `${STACK_…}` placeholders and are rendered into `${STACK_HOME}/etc` by `scripts/bootstrap.sh`. Runtime assets (logs, sockets, databases) live beneath `${STACK_HOME}/var`.
+All scripts, templates, and the SwiftUI app source reside in the repository root. Runtime files never live inside the repo; they are generated beneath `${STACK_HOME}`.
 
 ## Prerequisites
 
-- macOS 14 or 15 on Apple Silicon (ARM64)
+- macOS 14 or 15 on Apple Silicon (arm64)
+- Xcode Command Line Tools (`xcode-select --install`)
 - Homebrew installed at `/opt/homebrew`
-- Xcode 15 or newer for the SwiftUI app
+- mkcert/nss tools installed via Homebrew (handled during bootstrap if missing)
 
 ## Getting Started
 
-1. Copy and customise the environment file:
-   ```sh
-   cp .env.example .env
-   ```
-2. Bootstrap the stack (installs brew packages, renders configs, provisions TLS, loads launchd):
-   ```sh
-   ./scripts/bootstrap.sh
-   ```
-3. Manage services from the CLI:
-   ```sh
-   ./scripts/ferroctl status
-   ./scripts/ferroctl restart nginx
-   ./scripts/ferroctl switch-php 8.3
-   ./scripts/ferroctl vhost create project.local ~/Sites/project
-   ```
-4. Open `App/FerroSilicon.xcodeproj`, select the **FerroSilicon** scheme, and run the SwiftUI dashboard for GUI control, log tails, and vhost provisioning.
+```sh
+git clone <repo>
+cd FerroSilicon
+cp .env.example .env
+chmod +x scripts/*.sh
+./scripts/bootstrap.sh
+```
 
-## CLI (`scripts/ferroctl`)
+> The bootstrap script installs Homebrew formulas (nginx, php@8.2, php@8.3, mariadb, mkcert, composer, imagemagick), renders configs, provisions TLS via `scripts/mkcert-setup.sh`, syncs the bundled webroot, and boots launchd agents in the safe order PHP → MariaDB → Nginx.
 
-The CLI understands the same `.env` contract used by bootstrap:
+## Access Points
 
-- `start|stop|restart [nginx|mariadb|php]`
-- `status` — launchd state summary
-- `switch-php <version>` — toggles the active PHP-FPM pool and updates `.env`
-- `vhost create <host> [docroot]` — generates an SSL-enabled vhost and reloads Nginx
-- `vhost list` — lists definitions under `${STACK_HOME}/etc/nginx/sites-available`
+- HTTP: <http://localhost:8080>
+- HTTPS (mkcert): <https://localhost:8443>
+- Adminer (optional): <https://localhost:8443/adminer/adminer.php> (requires `STACK_ENABLE_ADMINER=1`)
+- SwiftUI Control App: open `App/FerroSilicon.xcodeproj` in Xcode (Apple Silicon target)
 
-## Diagnostics & TLS
+## `ferroctl` CLI Usage
 
-- `scripts/diagnose.sh` prints environment details, launchd state, nginx config test output, and recent log tails.
-- `scripts/mkcert-setup.sh` regenerates certificates defined by `${STACK_MKCERT_HOSTS}` into `${STACK_HOME}/etc/ssl`.
+All commands honour `.env`.
 
-## SwiftUI App Highlights
+```sh
+./scripts/ferroctl status
+./scripts/ferroctl switch-php 8.2
+./scripts/ferroctl vhost add mysite.local.dev ~/Sites/mysite/public
+```
 
-- Start/stop/restart cards for each service with health indicators
-- PHP version switching between 8.2 and 8.3
-- Realtime log tails for nginx, PHP-FPM, and MariaDB
-- mkcert-backed vhost wizard and quick links (Adminer, webroot)
-- Settings panel showing resolved filesystem paths and ports
+Additional helpers: `start|stop|restart [service]`, `vhost list`. Run with no arguments for usage.
 
-## Next Steps
+## SwiftUI Dashboard
 
-- Place your projects under `${STACK_HOME}/var/www` (default document root in `var/www/public`).
-- Use `ferroctl vhost create` to add new domains; remember to update `/etc/hosts`.
-- Extend the SwiftUI app or CLI—both operate entirely through the `.env` configuration surface.
+- Cards for PHP-FPM, MariaDB, Nginx (start/stop/restart).
+- PHP version switcher (updates `.env`, sockets, launchd agents).
+- Real-time log tail for Nginx, PHP-FPM, MariaDB with Finder integration.
+- Vhost wizard (validates `<domain>.local.dev`, generates mkcert certs, reloads Nginx).
+- Settings tab: displays resolved paths, ports, quick links (Adminer, webroot), and runs diagnostics.
+
+## Troubleshooting
+
+- **Port conflicts**: ensure 8080/8443/3306 are free; adjust in `.env` then rerun `./scripts/bootstrap.sh`.
+- **Permission errors**: fix with `sudo chown -R "$USER":staff ${STACK_HOME}` and verify script execute bits.
+- **TLS trust issues**: rerun `./scripts/mkcert-setup.sh` and restart browsers if mkcert changes root certs.
+- **MariaDB reset**: stop services (`./scripts/ferroctl stop`), remove `${STACK_HOME}/var/db`, rerun bootstrap.
+- **Launchd not loading**: run `launchctl list | grep dev.ferrosilicon` and check logs under `${STACK_HOME}/var/log`.
+
+## Uninstall
+
+```sh
+launchctl bootout "gui/${UID}/dev.ferrosilicon.php82"
+launchctl bootout "gui/${UID}/dev.ferrosilicon.php83"
+launchctl bootout "gui/${UID}/dev.ferrosilicon.mariadb"
+launchctl bootout "gui/${UID}/dev.ferrosilicon.nginx"
+rm -rf "${STACK_HOME}"
+```
+
+Remove the copied LaunchAgents from `~/Library/LaunchAgents` if desired.
+
+## Security Notes (Development Only)
+
+- Services bind only to `127.0.0.1` by default; do not loosen this for public access.
+- TLS private keys generated by mkcert are stored with `chmod 600` inside `${STACK_HOME}/etc/ssl`.
+- Avoid enabling unnecessary PHP extensions; review `config/php/*/php.ini` before deploying elsewhere.
+- Default MariaDB root password remains unset—create scoped users (e.g., dev/dev) and avoid external exposure.
+
+## Acceptance Checklist
+
+- `./scripts/bootstrap.sh` completes successfully on macOS ARM64.
+- `launchctl list | grep dev.ferrosilicon` shows PHP-FPM, MariaDB, Nginx agents running.
+- `http://localhost:8080` serves the FerroSilicon PHP info dashboard.
+- `https://localhost:8443` presents a valid mkcert certificate.
+- `./scripts/ferroctl switch-php 8.2` keeps the site responsive.
+- SwiftUI app can start/stop/restart services, switch PHP, tail logs, and create `.local.dev` vhosts.
+- Adminer opens when `STACK_ENABLE_ADMINER=1`.
+- `./scripts/diagnose.sh` exits 0 with healthy status.

@@ -33,7 +33,7 @@ struct FerroSiliconApp: App {
     var body: some Scene {
         WindowGroup {
             if let config {
-                DashboardView(config: config)
+                MainContainerView(config: config)
                     .environmentObject(launchdService)
                     .environmentObject(tailService)
                     .onChange(of: launchdService.activePHPVersion) { newValue in
@@ -54,5 +54,23 @@ struct FerroSiliconApp: App {
                     .frame(minWidth: 480, minHeight: 320)
             }
         }
+    }
+}
+
+private struct MainContainerView: View {
+    let config: EnvironmentConfig
+
+    var body: some View {
+        TabView {
+            DashboardView(config: config)
+                .tabItem { Label("Dashboard", systemImage: "server.rack") }
+            LogsView()
+                .tabItem { Label("Logs", systemImage: "terminal") }
+            VhostWizardView()
+                .tabItem { Label("Vhosts", systemImage: "hammer") }
+            SettingsView(config: config)
+                .tabItem { Label("Settings", systemImage: "arrow.triangle.2.circlepath") }
+        }
+        .frame(minWidth: 900, minHeight: 720)
     }
 }

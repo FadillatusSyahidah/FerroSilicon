@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import AppKit
+import Darwin
 
 @MainActor
 final class LaunchdService: ObservableObject {
@@ -12,6 +13,7 @@ final class LaunchdService: ObservableObject {
     private let config: EnvironmentConfig
     private let cliService: CLIService
     private var statusTimer: AnyCancellable?
+    private var isRefreshing = false
 
     init(config: EnvironmentConfig, cliService: CLIService, autoRefresh: Bool = true) {
         self.config = config
@@ -19,7 +21,7 @@ final class LaunchdService: ObservableObject {
         self.activePHPVersion = LaunchdService.readActivePHPVersion(from: config)
         guard autoRefresh else { return }
         Task { await refreshStatus() }
-        statusTimer = Timer.publish(every: 5, on: .main, in: .common)
+        statusTimer = Timer.publish(every: 2.5, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
                 Task { await self?.refreshStatus() }
@@ -31,11 +33,36 @@ final class LaunchdService: ObservableObject {
     }
 
     func refreshStatus() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
         do {
-            let result = try await cliService.run(["status"])
-            let parsed = parseStatusOutput(result.output)
-            parsed.forEach { statuses[$0.service] = $0 }
-            activePHPVersion = LaunchdService.readActivePHPVersion(from: config)
+            let entries = try await fetchLaunchctlEntries()
+            let activeVersion = LaunchdService.readActivePHPVersion(from: config)
+            activePHPVersion = activeVersion
+            let phpLabel = buildLabel(for: .php, phpVersion: activeVersion)
+            let statusesByLabel = Dictionary(uniqueKeysWithValues: entries.map { ($0.label, $0) })
+
+            var updated: [ServiceType: ServiceStatus] = [:]
+            updated[.php] = makeStatus(
+                for: .php,
+                label: phpLabel,
+                entry: statusesByLabel[phpLabel],
+                additionalDetail: "Active PHP \(activeVersion)"
+            )
+            updated[.mariadb] = makeStatus(
+                for: .mariadb,
+                label: buildLabel(for: .mariadb),
+                entry: statusesByLabel[buildLabel(for: .mariadb)]
+            )
+            updated[.nginx] = makeStatus(
+                for: .nginx,
+                label: buildLabel(for: .nginx),
+                entry: statusesByLabel[buildLabel(for: .nginx)]
+            )
+
+            statuses = updated
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -65,7 +92,7 @@ final class LaunchdService: ObservableObject {
 
     @discardableResult
     func createVhost(host: String, docroot: String?) async -> Bool {
-        var args = ["vhost", "create", host]
+        var args = ["vhost", "add", host]
         if let docroot, !docroot.isEmpty {
             args.append(docroot)
         }
@@ -84,11 +111,24 @@ final class LaunchdService: ObservableObject {
         NSWorkspace.shared.open(config.webroot)
     }
 
+    func runDiagnostics() async -> String? {
+        do {
+            let result = try await cliService.runDiagnose()
+            lastMessage = "Diagnostics completed"
+            lastError = nil
+            return result.output
+        } catch {
+            lastError = error.localizedDescription
+            return nil
+        }
+    }
+
     @discardableResult
     private func runCommand(_ arguments: [String], success: String) async -> Bool {
         do {
             _ = try await cliService.run(arguments)
             lastMessage = success
+            lastError = nil
             await refreshStatus()
             return true
         } catch {
@@ -97,32 +137,108 @@ final class LaunchdService: ObservableObject {
         }
     }
 
-    private func parseStatusOutput(_ output: String) -> [ServiceStatus] {
-        output.split(whereSeparator: \.isNewline)
-            .map { String($0) }
-            .compactMap { line -> ServiceStatus? in
-                let parts = line.split(separator: ":", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespaces) }
-                guard parts.count == 2,
-                      let service = ServiceType(rawValue: parts[0].lowercased()) else {
-                    return nil
-                }
-                let detail = parts[1]
-                let state: ServiceState
-                if detail.contains("running") {
-                    state = .running
-                } else if detail.contains("stopped") {
-                    state = .stopped
-                } else {
-                    state = .unknown
-                }
-                return ServiceStatus(service: service, state: state, label: detail, timestamp: Date())
-            }
-    }
-
     private static func readActivePHPVersion(from config: EnvironmentConfig) -> String {
         if let contents = try? String(contentsOf: config.activePHPStateFile).trimmingCharacters(in: .whitespacesAndNewlines), !contents.isEmpty {
             return contents
         }
         return config.defaultPHP
     }
+
+    private func fetchLaunchctlEntries() async throws -> [LaunchctlEntry] {
+        try await withCheckedThrowingContinuation { continuation in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            let uidValue = getuid()
+            process.arguments = ["list", "gui/\(uidValue)"]
+            let domain = config.launchdDomain
+
+            let stdout = Pipe()
+            let stderr = Pipe()
+            process.standardOutput = stdout
+            process.standardError = stderr
+
+            process.terminationHandler = { proc in
+                let outputData = stdout.fileHandleForReading.readDataToEndOfFile()
+                let errorData = stderr.fileHandleForReading.readDataToEndOfFile()
+                let output = String(data: outputData, encoding: .utf8) ?? ""
+                let errorText = String(data: errorData, encoding: .utf8) ?? ""
+
+                if proc.terminationStatus == 0 {
+                    let entries = LaunchdService.parseLaunchctlList(output, domain: domain)
+                    continuation.resume(returning: entries)
+                } else {
+                    let message = errorText.isEmpty ? output : errorText
+                    continuation.resume(throwing: CommandExecutionError.processFailure(exitCode: proc.terminationStatus, output: message))
+                }
+            }
+
+            do {
+                try process.run()
+            } catch {
+                continuation.resume(throwing: CommandExecutionError.runtime("Unable to query launchctl: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    nonisolated private static func parseLaunchctlList(_ text: String, domain: String) -> [LaunchctlEntry] {
+        text
+            .split(whereSeparator: \.isNewline)
+            .compactMap { line -> LaunchctlEntry? in
+                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return nil }
+                let parts = trimmed.split(whereSeparator: { $0.isWhitespace }, maxSplits: 2).map(String.init)
+                guard parts.count == 3, parts[0] != "PID" else { return nil }
+
+                let pid = Int(parts[0]).flatMap(Int32.init)
+                let status = Int(parts[1]).flatMap(Int32.init) ?? 0
+                let label = parts[2]
+                guard label.contains(domain) else { return nil }
+                return LaunchctlEntry(pid: pid, status: status, label: label)
+            }
+    }
+
+    private func makeStatus(for service: ServiceType, label: String, entry: LaunchctlEntry?, additionalDetail: String? = nil) -> ServiceStatus {
+        let state: ServiceState
+        let detail: String
+
+        if let entry {
+            if let pid = entry.pid, pid > 0 {
+                state = .running
+                detail = "PID \(pid) • \(label)"
+            } else {
+                state = .stopped
+                detail = "Not running • exit \(entry.status)"
+            }
+        } else {
+            state = .unknown
+            detail = "Label not found • \(label)"
+        }
+
+        let finalDetail: String
+        if let additionalDetail {
+            finalDetail = "\(additionalDetail) • \(detail)"
+        } else {
+            finalDetail = detail
+        }
+
+        return ServiceStatus(service: service, state: state, label: finalDetail, timestamp: Date())
+    }
+
+    private func buildLabel(for service: ServiceType, phpVersion: String? = nil) -> String {
+        switch service {
+        case .php:
+            let version = (phpVersion ?? activePHPVersion).replacingOccurrences(of: ".", with: "")
+            return "\(config.launchdDomain).php\(version)"
+        case .mariadb:
+            return "\(config.launchdDomain).mariadb"
+        case .nginx:
+            return "\(config.launchdDomain).nginx"
+        }
+    }
+}
+
+private struct LaunchctlEntry {
+    let pid: Int32?
+    let status: Int32
+    let label: String
 }

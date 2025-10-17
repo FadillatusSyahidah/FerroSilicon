@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+trap 'echo "[DIAG ERROR] line $LINENO"; exit 1' ERR
 
 RED="\033[31m"
 GREEN="\033[32m"
@@ -40,6 +41,13 @@ export STACK_LOG_PHPFPM_DIR="${STACK_LOG_DIR}/php-fpm"
 export STACK_LOG_MARIADB_DIR="${STACK_LOG_DIR}/mariadb"
 export STACK_DB_SOCKET="${STACK_RUN_DIR}/mariadb.sock"
 export STACK_PHP_VERSION_NO_DOT="${STACK_PHP_VERSION//./}"
+export STACK_TLS_DIR="${STACK_ETC_DIR}/ssl"
+export STACK_LAUNCHD_DIR="${STACK_HOME}/launchd"
+export STACK_DB_DATA_DIR="${STACK_VAR_DIR}/db"
+
+if ! command -v envsubst >/dev/null 2>&1 && [[ -x "/opt/homebrew/opt/gettext/bin/envsubst" ]]; then
+  export PATH="/opt/homebrew/opt/gettext/bin:${PATH}"
+fi
 
 failures=0
 
@@ -49,11 +57,6 @@ ensure_command() {
     failures=1
   fi
 }
-
-ensure_command nginx
-ensure_command php
-ensure_command mkcert
-ensure_command nc
 
 check_port() {
   local name="$1"; shift
@@ -81,29 +84,36 @@ check_directory() {
   if [[ -d "${path}" && -w "${path}" ]]; then
     log_success "Directory writable: ${path}"
   else
-    log_warn "Directory not writable: ${path}"
+    log_error "Directory missing or not writable: ${path}"
+    failures=1
   fi
 }
 
 check_placeholder_residue() {
-  local paths=("${STACK_ETC_DIR}" "${STACK_VAR_DIR}")
+  local paths=("${STACK_ETC_DIR}" "${STACK_VAR_DIR}" "${STACK_LAUNCHD_DIR}")
+  local available=()
+  for path in "${paths[@]}"; do
+    [[ -d "${path}" ]] && available+=("${path}")
+  done
+  [[ ${#available[@]} -eq 0 ]] && return
+
   if command -v rg >/dev/null 2>&1; then
-    if rg -n '\${STACK_' "${paths[@]}" >/dev/null 2>&1; then
-      log_error "Detected unsubstituted STACK placeholders in ${paths[*]}"
+    if rg -n '\${STACK_' "${available[@]}" >/dev/null 2>&1; then
+      log_error "Detected unsubstituted STACK placeholders in ${available[*]}"
       failures=1
     fi
   else
-    if grep -R "\${STACK_" "${paths[@]}" >/dev/null 2>&1; then
-      log_error "Detected unsubstituted STACK placeholders in ${paths[*]}"
+    if grep -R "\${STACK_" "${available[@]}" >/dev/null 2>&1; then
+      log_error "Detected unsubstituted STACK placeholders in ${available[*]}"
       failures=1
     fi
   fi
 }
 
 log_info "Checking critical binaries"
-for bin in nginx php php-fpm mkcert; do
+for bin in nginx php php-fpm mkcert nc mariadb composer launchctl envsubst; do
   ensure_command "$bin"
- done
+done
 
 log_info "Checking ports"
 check_port HTTP "${STACK_HTTP_PORT}"
@@ -118,6 +128,11 @@ check_socket "${STACK_DB_SOCKET}"
 log_info "Checking directory permissions"
 check_directory "${STACK_VAR_DIR}"
 check_directory "${STACK_ETC_DIR}"
+check_directory "${STACK_LOG_NGINX_DIR}"
+check_directory "${STACK_LOG_PHPFPM_DIR}"
+check_directory "${STACK_LOG_MARIADB_DIR}"
+check_directory "${STACK_RUN_DIR}"
+check_directory "${STACK_DB_DATA_DIR}"
 
 if [[ -f "${STACK_LOG_NGINX_DIR}/error.log" ]]; then
   log_info "Tail nginx/error.log"
@@ -126,10 +141,17 @@ fi
 if [[ -f "${STACK_LOG_PHPFPM_DIR}/php-fpm-${STACK_PHP_VERSION}.log" ]]; then
   log_info "Tail php-fpm log"
   tail -n 50 "${STACK_LOG_PHPFPM_DIR}/php-fpm-${STACK_PHP_VERSION}.log" || true
+elif [[ -f "${STACK_LOG_PHPFPM_DIR}/php-fpm.log" ]]; then
+  log_info "Tail php-fpm log"
+  tail -n 50 "${STACK_LOG_PHPFPM_DIR}/php-fpm.log" || true
 fi
 if [[ -f "${STACK_LOG_MARIADB_DIR}/error.log" ]]; then
   log_info "Tail mariadb/error.log"
   tail -n 50 "${STACK_LOG_MARIADB_DIR}/error.log" || true
+fi
+if [[ -f "${STACK_LOG_NGINX_DIR}/access.log" ]]; then
+  log_info "Tail nginx/access.log"
+  tail -n 50 "${STACK_LOG_NGINX_DIR}/access.log" || true
 fi
 
 check_placeholder_residue

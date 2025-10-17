@@ -117,6 +117,7 @@ bootout_agent() {
 start_php() {
   local version="${1:-$(active_php_version)}"
   bootstrap_agent "$(label_for_php "${version}")" "$(plist_for_php "${version}")"
+  ln -sf "${STACK_RUN_DIR}/php${version/./}-fpm.sock" "${STACK_RUN_DIR}/php-fpm.sock"
 }
 
 stop_php() {
@@ -155,6 +156,7 @@ run_start_sequence() {
   start_php "${version}"
   start_mariadb
   start_nginx
+  update_state_php "${version}"
   log_success "Services started (php → mariadb → nginx)"
 }
 
@@ -183,6 +185,14 @@ status() {
       exit_code=1
     fi
   done
+
+  printf "
+%slaunchctl list | grep %s%s
+" "${GREEN}" "${STACK_LAUNCHD_DOMAIN}" "${RESET}"
+  if ! launchctl list | grep -F "${STACK_LAUNCHD_DOMAIN}"; then
+    log_warn "No launchctl entries found for ${STACK_LAUNCHD_DOMAIN}"
+    exit_code=1
+  fi
 
   printf "
 %sPort checks%s
@@ -233,7 +243,6 @@ switch_php() {
   log_info "Switching PHP from ${current} to ${new_version}"
   stop_php "${current}"
   start_php "${new_version}"
-  ln -sf "${STACK_RUN_DIR}/php${new_version/./}-fpm.sock" "${STACK_RUN_DIR}/php-fpm.sock"
   update_state_php "${new_version}"
   update_env_php_version "${new_version}"
   local from="${current//./}"
@@ -260,6 +269,7 @@ vhost_add() {
   fi
 
   mkdir -p "${docroot}/public"
+  mkdir -p "${STACK_TLS_DIR}"
   if [[ ! -f "${docroot}/public/index.php" ]]; then
     cat > "${docroot}/public/index.php" <<PHP
 <?php echo 'Site ' . htmlspecialchars('${domain}', ENT_QUOTES); ?>
@@ -268,7 +278,7 @@ PHP
 
   if [[ ! -f "${cert}" || ! -f "${key}" ]]; then
     log_info "Generating certificate for ${domain}"
-    mkcert -cert-file "${cert}" -key-file "${key}" "${domain}" "*.${domain}"
+    mkcert -cert-file "${cert}" -key-file "${key}" "${domain}" "*.${domain}" localhost 127.0.0.1 ::1
     chmod 600 "${cert}" "${key}"
   fi
 
@@ -290,7 +300,7 @@ server {
 
     location ~ \.php$ {
         include ${STACK_ETC_DIR}/nginx/fastcgi_params;
-        fastcgi_pass unix:${STACK_RUN_DIR}/php${STACK_PHP_VERSION_NO_DOT}-fpm.sock;
+        fastcgi_pass unix:${STACK_RUN_DIR}/php-fpm.sock;
         fastcgi_index index.php;
     }
 }

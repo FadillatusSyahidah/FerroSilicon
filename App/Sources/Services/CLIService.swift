@@ -9,15 +9,32 @@ final class CLIService: ObservableObject {
     }
 
     func run(_ arguments: [String]) async throws -> CommandResult {
-        try await execute(executable: config.ferroctlPath.path, arguments: arguments)
+        try await runFerroctl(arguments)
     }
 
-    private func execute(executable: String, arguments: [String]) async throws -> CommandResult {
+    func runFerroctl(_ arguments: [String]) async throws -> CommandResult {
+        try await execute(
+            executable: config.ferroctlPath.path,
+            arguments: arguments,
+            workingDirectory: config.projectRoot.path
+        )
+    }
+
+    func runDiagnose() async throws -> CommandResult {
+        let diagnoseScript = config.projectRoot.appendingPathComponent("scripts/diagnose.sh")
+        return try await execute(
+            executable: diagnoseScript.path,
+            arguments: [],
+            workingDirectory: config.projectRoot.path
+        )
+    }
+
+    private func execute(executable: String, arguments: [String], workingDirectory: String) async throws -> CommandResult {
         try await withCheckedThrowingContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
             process.arguments = arguments
-            process.currentDirectoryPath = config.stackHome.path
+            process.currentDirectoryPath = workingDirectory
 
             var environment = ProcessInfo.processInfo.environment
             environment["STACK_ENV_PATH"] = config.envURL.path

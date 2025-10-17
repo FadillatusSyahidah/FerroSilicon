@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import AppKit
 
 @MainActor
 final class TailService: ObservableObject {
@@ -7,20 +8,23 @@ final class TailService: ObservableObject {
     @Published var displayedText: String = ""
 
     private let config: EnvironmentConfig
-    private var timer: AnyCancellable?
     private var activePHPVersion: String
     private let maxLines = 400
+    private var fileHandle: FileHandle?
+    private var dispatchSource: DispatchSourceFileSystemObject?
+    private let tailQueue = DispatchQueue(label: "dev.ferrosilicon.tail", qos: .utility)
+    private var lineBuffer: [String] = []
+    private var pendingLine: String = ""
 
     init(config: EnvironmentConfig, activePHPVersion: String) {
         self.config = config
         self.selectedTarget = .nginxError
         self.activePHPVersion = activePHPVersion
-        startTimer()
         Task { await refresh() }
     }
 
     deinit {
-        timer?.cancel()
+        stopTail()
     }
 
     func select(_ target: LogTarget) async {
@@ -35,21 +39,130 @@ final class TailService: ObservableObject {
 
     func refresh() async {
         let url = config.logURL(for: selectedTarget, activePHPVersion: activePHPVersion)
-        do {
-            let contents = try String(contentsOf: url, encoding: .utf8)
-            let lines = contents.split(whereSeparator: \.isNewline)
-            let tail = lines.suffix(maxLines)
-            displayedText = tail.joined(separator: "\n")
-        } catch {
-            displayedText = "Unable to read log: \(error.localizedDescription)"
+        await openTail(at: url)
+    }
+
+    func openCurrentLog() {
+        let url = config.logURL(for: selectedTarget, activePHPVersion: activePHPVersion)
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+            NSWorkspace.shared.open(url.deletingLastPathComponent())
         }
     }
 
-    private func startTimer() {
-        timer = Timer.publish(every: 2.5, on: .main, in: .common)
-            .autoconnect()
-            .sink { [weak self] _ in
-                Task { await self?.refresh() }
+    private func openTail(at url: URL) async {
+        stopTail()
+
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            displayedText = "Log not found at \(url.path)"
+            return
+        }
+
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            fileHandle = handle
+            let descriptor = handle.fileDescriptor
+            let localHandle = handle
+
+            let initialText = try loadInitialContent(using: handle)
+            applyInitial(text: initialText)
+
+            let source = DispatchSource.makeFileSystemObjectSource(
+                fileDescriptor: descriptor,
+                eventMask: [.write, .extend, .rename, .delete],
+                queue: tailQueue
+            )
+
+            source.setEventHandler { [weak self] in
+                let events = source.data
+                if events.contains(.rename) || events.contains(.delete) {
+                    Task { @MainActor in
+                        await self?.refresh()
+                    }
+                    return
+                }
+
+                let data = localHandle.readDataToEndOfFile()
+                guard !data.isEmpty, let chunk = String(data: data, encoding: .utf8) else { return }
+                Task { @MainActor in
+                    self?.appendChunk(chunk)
+                }
             }
+
+            source.setCancelHandler {
+                try? localHandle.close()
+            }
+
+            source.resume()
+            dispatchSource = source
+        } catch {
+            displayedText = "Unable to tail log: \(error.localizedDescription)"
+        }
+    }
+
+    private func stopTail() {
+        dispatchSource?.cancel()
+        dispatchSource = nil
+        if let handle = fileHandle {
+            try? handle.close()
+            fileHandle = nil
+        }
+        lineBuffer.removeAll()
+        pendingLine = ""
+        displayedText = ""
+    }
+
+    private func loadInitialContent(using handle: FileHandle) throws -> String {
+        let fileSize = try handle.seekToEnd()
+        let chunkSize: UInt64 = 64 * 1024
+        let startOffset = fileSize > chunkSize ? fileSize - chunkSize : 0
+        try handle.seek(toOffset: startOffset)
+        let data = handle.readDataToEndOfFile()
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    private func applyInitial(text: String) {
+        guard !text.isEmpty else {
+            lineBuffer.removeAll()
+            pendingLine = ""
+            displayedText = ""
+            return
+        }
+
+        var segments = text.components(separatedBy: "\n")
+        if text.hasSuffix("\n") {
+            segments.removeLast()
+            pendingLine = ""
+        } else {
+            pendingLine = segments.popLast() ?? ""
+        }
+
+        lineBuffer = segments
+        if lineBuffer.count > maxLines {
+            lineBuffer = Array(lineBuffer.suffix(maxLines))
+        }
+        displayedText = lineBuffer.joined(separator: "\n")
+    }
+
+    private func appendChunk(_ chunk: String) {
+        guard !chunk.isEmpty else { return }
+        var combined = pendingLine + chunk
+        var segments = combined.components(separatedBy: "\n")
+
+        if combined.hasSuffix("\n") {
+            pendingLine = ""
+        } else {
+            pendingLine = segments.removeLast()
+        }
+
+        if !segments.isEmpty {
+            lineBuffer.append(contentsOf: segments)
+            if lineBuffer.count > maxLines {
+                lineBuffer = Array(lineBuffer.suffix(maxLines))
+            }
+            displayedText = lineBuffer.joined(separator: "\n")
+        }
     }
 }
