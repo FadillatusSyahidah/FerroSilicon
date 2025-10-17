@@ -81,22 +81,36 @@ struct EnvironmentConfig {
         return fileManager.homeDirectoryForCurrentUser.appendingPathComponent(".ferrosilicon")
     }
 
-    var runtimeDir: URL { stackHome.appendingPathComponent("runtime") }
-    var configDir: URL { stackHome.appendingPathComponent("config") }
-    var runDir: URL { runtimeDir.appendingPathComponent("run") }
-    var logDir: URL { runtimeDir.appendingPathComponent("logs") }
-    var phpLogDir: URL { logDir.appendingPathComponent("php") }
+    var etcDir: URL { stackHome.appendingPathComponent("etc") }
+    var configDir: URL { etcDir }
+    var varDir: URL { stackHome.appendingPathComponent("var") }
+    var runtimeDir: URL { varDir }
+    var runDir: URL { varDir.appendingPathComponent("run") }
+    var logDir: URL { varDir.appendingPathComponent("log") }
     var nginxLogDir: URL { logDir.appendingPathComponent("nginx") }
+    var phpFpmLogDir: URL { logDir.appendingPathComponent("php-fpm") }
     var mariadbLogDir: URL { logDir.appendingPathComponent("mariadb") }
-    var webroot: URL { runtimeDir.appendingPathComponent("webroot") }
-    var stateDir: URL { runtimeDir.appendingPathComponent("state") }
-    var tlsDir: URL { runtimeDir.appendingPathComponent("certs") }
-    var adminerDir: URL { webroot.appendingPathComponent("adminer") }
+    var webroot: URL { varDir.appendingPathComponent("www") }
+    var stateDir: URL { varDir.appendingPathComponent("state") }
+    var tlsDir: URL { etcDir.appendingPathComponent("ssl") }
     var launchdDir: URL { stackHome.appendingPathComponent("launchd") }
 
     var projectRoot: URL { resolveProjectRoot() }
 
-    var ferroctlPath: URL { resolveFerroctlPath() }
+    var ferroctlPath: URL {
+        if let explicit = values["STACK_FERROCTL_PATH"], !explicit.isEmpty {
+            return URL(fileURLWithPath: explicit)
+        }
+        let candidates: [URL] = [
+            envURL.deletingLastPathComponent().appendingPathComponent("scripts/ferroctl"),
+            projectRoot.appendingPathComponent("scripts/ferroctl"),
+            fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Dev/FerroSilicon/scripts/ferroctl")
+        ]
+        for candidate in candidates where fileManager.fileExists(atPath: candidate.path) {
+            return candidate
+        }
+        return projectRoot.appendingPathComponent("scripts/ferroctl")
+    }
 
     var availablePHP: [String] {
         if let raw = values["STACK_PHP_SUPPORTED"], !raw.isEmpty {
@@ -135,7 +149,7 @@ struct EnvironmentConfig {
 
     var nginxErrorLog: URL { nginxLogDir.appendingPathComponent("error.log") }
     var nginxAccessLog: URL { nginxLogDir.appendingPathComponent("access.log") }
-    var mariadbLog: URL { mariadbLogDir.appendingPathComponent("mariadb.log") }
+    var mariadbLog: URL { mariadbLogDir.appendingPathComponent("error.log") }
 
     var activePHPStateFile: URL {
         stateDir.appendingPathComponent("active_php_version")
@@ -150,8 +164,7 @@ struct EnvironmentConfig {
         case .mariadb:
             return mariadbLog
         case .php:
-            let suffix = activePHPVersion.replacingOccurrences(of: ".", with: "")
-            return phpLogDir.appendingPathComponent("php\(suffix)-php.log")
+            return phpFpmLogDir.appendingPathComponent("php-fpm-\(activePHPVersion).log")
         }
     }
 
@@ -169,10 +182,7 @@ struct EnvironmentConfig {
         }
 
         candidates.append(envURL.deletingLastPathComponent())
-
-        if let stackHomeValue = values["STACK_HOME"], !stackHomeValue.isEmpty {
-            candidates.append(URL(fileURLWithPath: stackHomeValue))
-        }
+        candidates.append(stackHome)
 
         if let bundleURL = Bundle.main.resourceURL {
             var current = bundleURL
@@ -185,32 +195,12 @@ struct EnvironmentConfig {
         candidates.append(fm.homeDirectoryForCurrentUser.appendingPathComponent("Dev/FerroSilicon"))
 
         for candidate in candidates {
-            let cliPath = candidate.appendingPathComponent("scripts/ferroctl")
-            if fm.fileExists(atPath: cliPath.path) {
+            if fm.fileExists(atPath: candidate.appendingPathComponent("scripts/ferroctl").path) {
                 return candidate
             }
         }
 
         return candidates.first(where: { fm.fileExists(atPath: $0.path) }) ?? fm.homeDirectoryForCurrentUser
-    }
-
-    private func resolveFerroctlPath() -> URL {
-        if let explicit = values["STACK_FERROCTL_PATH"], !explicit.isEmpty {
-            return URL(fileURLWithPath: explicit)
-        }
-
-        let fm = fileManager
-        let candidates: [URL] = [
-            envURL.deletingLastPathComponent().appendingPathComponent("scripts/ferroctl"),
-            projectRoot.appendingPathComponent("scripts/ferroctl"),
-            fm.homeDirectoryForCurrentUser.appendingPathComponent("Dev/FerroSilicon/scripts/ferroctl")
-        ]
-
-        for candidate in candidates where fm.fileExists(atPath: candidate.path) {
-            return candidate
-        }
-
-        return projectRoot.appendingPathComponent("scripts/ferroctl")
     }
 }
 

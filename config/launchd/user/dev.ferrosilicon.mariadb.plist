@@ -6,26 +6,23 @@
     <string>${STACK_LAUNCHD_DOMAIN}.mariadb</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/opt/homebrew/opt/mariadb/bin/mysqld_safe</string>
-        <string>--defaults-file=${STACK_CONFIG_DIR}/mariadb/my.cnf</string>
+        <string>/opt/homebrew/opt/mariadb/bin/mysqld</string>
+        <string>--defaults-file=${STACK_HOME}/etc/mariadb/my.cnf</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
-    <dict>
-        <key>SuccessfulExit</key>
-        <false/>
-    </dict>
+    <true/>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
         <string>/opt/homebrew/opt/mariadb/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
     </dict>
     <key>WorkingDirectory</key>
-    <string>${STACK_DB_DATA_DIR}</string>
+    <string>${STACK_HOME}/var/db</string>
     <key>StandardOutPath</key>
-    <string>${STACK_LOG_MARIADB_DIR}/launchd-out.log</string>
+    <string>${STACK_HOME}/var/log/mariadb/launchd.out</string>
     <key>StandardErrorPath</key>
-    <string>${STACK_LOG_MARIADB_DIR}/launchd-err.log</string>
+    <string>${STACK_HOME}/var/log/mariadb/launchd.err</string>
 </dict>
 </plist>

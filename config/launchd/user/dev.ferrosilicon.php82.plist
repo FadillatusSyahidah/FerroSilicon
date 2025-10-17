@@ -8,26 +8,23 @@
     <array>
         <string>/opt/homebrew/opt/php@8.2/sbin/php-fpm</string>
         <string>--nodaemonize</string>
-        <string>--php-ini</string>
-        <string>${STACK_CONFIG_DIR}/php/8.2/php.ini</string>
         <string>--fpm-config</string>
-        <string>${STACK_CONFIG_DIR}/php/8.2/php-fpm.conf</string>
+        <string>${STACK_HOME}/etc/php/8.2/php-fpm.d/www.conf</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
-    <dict>
-        <key>SuccessfulExit</key>
-        <false/>
-    </dict>
+    <true/>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
         <string>/opt/homebrew/opt/php@8.2/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+        <key>PHPRC</key>
+        <string>${STACK_HOME}/etc/php/8.2/php.ini</string>
     </dict>
     <key>StandardOutPath</key>
-    <string>${STACK_LOG_PHP_DIR}/php82-launchd-out.log</string>
+    <string>${STACK_HOME}/var/log/php-fpm/8.2/launchd.out</string>
     <key>StandardErrorPath</key>
-    <string>${STACK_LOG_PHP_DIR}/php82-launchd-err.log</string>
+    <string>${STACK_HOME}/var/log/php-fpm/8.2/launchd.err</string>
 </dict>
 </plist>

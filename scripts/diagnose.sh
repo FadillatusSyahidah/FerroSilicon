@@ -2,12 +2,22 @@
 
 set -euo pipefail
 
+RED="\033[31m"
+GREEN="\033[32m"
+YELLOW="\033[33m"
+RESET="\033[0m"
+
+log_info() { echo -e "${YELLOW}[INFO]${RESET} $*"; }
+log_success() { echo -e "${GREEN}[OK]${RESET} $*"; }
+log_warn() { echo -e "${YELLOW}[WARN]${RESET} $*"; }
+log_error() { echo -e "${RED}[ERROR]${RESET} $*" >&2; }
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENV_FILE="${PROJECT_ROOT}/.env"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
-  echo "Unable to locate ${ENV_FILE}. Run this script from the FerroSilicon project root."
+  log_error "Unable to locate ${ENV_FILE}. Run this script from the FerroSilicon project root."
   exit 1
 fi
 
@@ -15,81 +25,119 @@ set -a
 source "${ENV_FILE}"
 set +a
 
-export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}"
+: "${STACK_HOME:?STACK_HOME must be defined}"
+: "${STACK_HTTP_PORT:?STACK_HTTP_PORT must be defined}"
+: "${STACK_HTTPS_PORT:?STACK_HTTPS_PORT must be defined}"
+: "${STACK_DB_PORT:?STACK_DB_PORT must be defined}"
+: "${STACK_PHP_VERSION:?STACK_PHP_VERSION must be defined}"
 
-# Derived values to keep output consistent with other tooling.
-export STACK_LISTEN_ADDRESS="${STACK_LISTEN_ADDRESS:-127.0.0.1}"
-export STACK_PROJECT_ROOT="${PROJECT_ROOT}"
-export STACK_CONFIG_DIR="${STACK_HOME}/config"
-export STACK_RUNTIME_DIR="${STACK_HOME}/runtime"
-export STACK_RUN_DIR="${STACK_RUNTIME_DIR}/run"
-export STACK_LOG_DIR="${STACK_RUNTIME_DIR}/logs"
+export STACK_ETC_DIR="${STACK_HOME}/etc"
+export STACK_VAR_DIR="${STACK_HOME}/var"
+export STACK_RUN_DIR="${STACK_VAR_DIR}/run"
+export STACK_LOG_DIR="${STACK_VAR_DIR}/log"
 export STACK_LOG_NGINX_DIR="${STACK_LOG_DIR}/nginx"
-export STACK_LOG_PHP_DIR="${STACK_LOG_DIR}/php"
+export STACK_LOG_PHPFPM_DIR="${STACK_LOG_DIR}/php-fpm"
 export STACK_LOG_MARIADB_DIR="${STACK_LOG_DIR}/mariadb"
-export STACK_TLS_DIR="${STACK_RUNTIME_DIR}/certs"
-export STACK_STATE_DIR="${STACK_RUNTIME_DIR}/state"
-export STACK_WEBROOT="${STACK_RUNTIME_DIR}/webroot"
-export STACK_DB_DATA_DIR="${STACK_RUNTIME_DIR}/mariadb/data"
 export STACK_DB_SOCKET="${STACK_RUN_DIR}/mariadb.sock"
-export STACK_LAUNCHD_DOMAIN="${STACK_LAUNCHD_DOMAIN:-dev.ferrosilicon}"
-export STACK_LAUNCHD_DIR="${STACK_HOME}/launchd"
-export STACK_PHP_SUPPORTED="8.2 8.3"
-export STACK_NGINX_ERROR_LOG="${STACK_LOG_DIR}/nginx/error.log"
-export STACK_NGINX_ACCESS_LOG="${STACK_LOG_DIR}/nginx/access.log"
-export STACK_PHP82_PHP_LOG="${STACK_LOG_DIR}/php/php82-php.log"
-export STACK_PHP83_PHP_LOG="${STACK_LOG_DIR}/php/php83-php.log"
-export STACK_DB_LOG_FILE="${STACK_LOG_DIR}/mariadb/mariadb.log"
+export STACK_PHP_VERSION_NO_DOT="${STACK_PHP_VERSION//./}"
 
-print_header() {
-  printf '\n=== %s ===\n' "$1"
+failures=0
+
+ensure_command() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    log_error "Missing required binary: $1"
+    failures=1
+  fi
 }
 
-print_header "Environment"
-echo "Stack home        : ${STACK_HOME}"
-echo "Runtime root      : ${STACK_RUNTIME_DIR}"
-echo "Config root       : ${STACK_CONFIG_DIR}"
-echo "Default domain    : ${STACK_DEFAULT_DOMAIN}"
-echo "Active PHP (env)  : ${STACK_PHP_VERSION}"
-echo "HTTP/HTTPS ports  : ${STACK_HTTP_PORT} / ${STACK_HTTPS_PORT}"
-echo "MariaDB port      : ${STACK_DB_PORT}"
+ensure_command nginx
+ensure_command php
+ensure_command mkcert
+ensure_command nc
 
-print_header "Homebrew packages"
-if brew list nginx php@8.2 php@8.3 mariadb mkcert >/dev/null 2>&1; then
-  brew list --versions nginx php@8.2 php@8.3 mariadb mkcert
-else
-  echo "One or more required packages are not installed."
+check_port() {
+  local name="$1"; shift
+  local port="$1"
+  if nc -z 127.0.0.1 "${port}" >/dev/null 2>&1; then
+    log_success "${name} port ${port} reachable"
+  else
+    log_error "${name} port ${port} unreachable"
+    failures=1
+  fi
+}
+
+check_socket() {
+  local path="$1"
+  if [[ -S "${path}" ]]; then
+    log_success "Socket present: ${path}"
+  else
+    log_error "Missing socket: ${path}"
+    failures=1
+  fi
+}
+
+check_directory() {
+  local path="$1"
+  if [[ -d "${path}" && -w "${path}" ]]; then
+    log_success "Directory writable: ${path}"
+  else
+    log_warn "Directory not writable: ${path}"
+  fi
+}
+
+check_placeholder_residue() {
+  local paths=("${STACK_ETC_DIR}" "${STACK_VAR_DIR}")
+  if command -v rg >/dev/null 2>&1; then
+    if rg -n '\${STACK_' "${paths[@]}" >/dev/null 2>&1; then
+      log_error "Detected unsubstituted STACK placeholders in ${paths[*]}"
+      failures=1
+    fi
+  else
+    if grep -R "\${STACK_" "${paths[@]}" >/dev/null 2>&1; then
+      log_error "Detected unsubstituted STACK placeholders in ${paths[*]}"
+      failures=1
+    fi
+  fi
+}
+
+log_info "Checking critical binaries"
+for bin in nginx php php-fpm mkcert; do
+  ensure_command "$bin"
+ done
+
+log_info "Checking ports"
+check_port HTTP "${STACK_HTTP_PORT}"
+check_port HTTPS "${STACK_HTTPS_PORT}"
+check_port MariaDB "${STACK_DB_PORT}"
+
+log_info "Checking sockets"
+check_socket "${STACK_RUN_DIR}/php${STACK_PHP_VERSION_NO_DOT}-fpm.sock"
+check_socket "${STACK_RUN_DIR}/php-fpm.sock"
+check_socket "${STACK_DB_SOCKET}"
+
+log_info "Checking directory permissions"
+check_directory "${STACK_VAR_DIR}"
+check_directory "${STACK_ETC_DIR}"
+
+if [[ -f "${STACK_LOG_NGINX_DIR}/error.log" ]]; then
+  log_info "Tail nginx/error.log"
+  tail -n 50 "${STACK_LOG_NGINX_DIR}/error.log" || true
+fi
+if [[ -f "${STACK_LOG_PHPFPM_DIR}/php-fpm-${STACK_PHP_VERSION}.log" ]]; then
+  log_info "Tail php-fpm log"
+  tail -n 50 "${STACK_LOG_PHPFPM_DIR}/php-fpm-${STACK_PHP_VERSION}.log" || true
+fi
+if [[ -f "${STACK_LOG_MARIADB_DIR}/error.log" ]]; then
+  log_info "Tail mariadb/error.log"
+  tail -n 50 "${STACK_LOG_MARIADB_DIR}/error.log" || true
 fi
 
-print_header "Launchd status"
-for service in nginx mariadb php82 php83; do
-  label="${STACK_LAUNCHD_DOMAIN}.${service}"
-  if launchctl print "gui/${UID}/${label}" >/dev/null 2>&1; then
-    echo "${label}: loaded"
-  else
-    echo "${label}: not loaded"
-  fi
-done
+check_placeholder_residue
 
-print_header "Nginx config test"
-if command -v /opt/homebrew/bin/nginx >/dev/null 2>&1; then
-  if /opt/homebrew/bin/nginx -t -c "${STACK_CONFIG_DIR}/nginx/nginx.conf" >/tmp/ferrosilicon-nginx-test.log 2>&1; then
-    echo "OK"
-  else
-    echo "FAILED"
-    cat /tmp/ferrosilicon-nginx-test.log
-  fi
+if [[ ${failures} -eq 0 ]]; then
+  log_success "All diagnostics passed"
 else
-  echo "Nginx binary not found at /opt/homebrew/bin/nginx"
+  log_error "Diagnostics finished with issues"
 fi
 
-print_header "Recent logs"
-for log in "${STACK_NGINX_ERROR_LOG}" "${STACK_PHP82_PHP_LOG}" "${STACK_PHP83_PHP_LOG}" "${STACK_DB_LOG_FILE}"; do
-  if [[ -f "${log}" ]]; then
-    echo "-- ${log}"
-    tail -n 20 "${log}"
-  fi
-done
-
-print_header "ferroctl status"
-"${PROJECT_ROOT}/scripts/ferroctl" status || true
+exit "${failures}"

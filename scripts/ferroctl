@@ -2,10 +2,19 @@
 
 set -euo pipefail
 
+RED="[31m"
+GREEN="[32m"
+YELLOW="[33m"
+RESET="[0m"
+
+log_info() { echo -e "${YELLOW}[INFO]${RESET} $*"; }
+log_success() { echo -e "${GREEN}[OK]${RESET} $*"; }
+log_warn() { echo -e "${YELLOW}[WARN]${RESET} $*"; }
+log_error() { echo -e "${RED}[ERROR]${RESET} $*" >&2; }
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-ENV_FILE=""
 if [[ -n "${STACK_ENV_PATH:-}" && -f "${STACK_ENV_PATH}" ]]; then
   ENV_FILE="${STACK_ENV_PATH}"
 elif [[ -f "${PROJECT_ROOT}/.env" ]]; then
@@ -13,7 +22,7 @@ elif [[ -f "${PROJECT_ROOT}/.env" ]]; then
 elif [[ -f "${HOME}/.ferrosilicon/.env" ]]; then
   ENV_FILE="${HOME}/.ferrosilicon/.env"
 else
-  echo "Unable to locate .env. Expected at ${PROJECT_ROOT}/.env or ${HOME}/.ferrosilicon/.env"
+  log_error "Unable to locate .env. Expected at ${PROJECT_ROOT}/.env or ${HOME}/.ferrosilicon/.env"
   exit 1
 fi
 
@@ -21,354 +30,385 @@ set -a
 source "${ENV_FILE}"
 set +a
 
-export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}"
+: "${STACK_HOME:?STACK_HOME must be defined}"
+: "${STACK_PHP_VERSION:?STACK_PHP_VERSION must be defined}"
+: "${STACK_HTTP_PORT:?STACK_HTTP_PORT must be defined}"
+: "${STACK_HTTPS_PORT:?STACK_HTTPS_PORT must be defined}"
+: "${STACK_DB_PORT:?STACK_DB_PORT must be defined}"
+: "${STACK_DEFAULT_DOMAIN:?STACK_DEFAULT_DOMAIN must be defined}"
 
-require_command() {
+export STACK_LAUNCHD_DOMAIN="${STACK_LAUNCHD_DOMAIN:-dev.ferrosilicon}"
+export STACK_PHP_SUPPORTED="${STACK_PHP_SUPPORTED:-8.2 8.3}"
+
+export STACK_ETC_DIR="${STACK_HOME}/etc"
+export STACK_VAR_DIR="${STACK_HOME}/var"
+export STACK_RUN_DIR="${STACK_VAR_DIR}/run"
+export STACK_LOG_DIR="${STACK_VAR_DIR}/log"
+export STACK_LOG_NGINX_DIR="${STACK_LOG_DIR}/nginx"
+export STACK_LOG_PHPFPM_DIR="${STACK_LOG_DIR}/php-fpm"
+export STACK_LOG_MARIADB_DIR="${STACK_LOG_DIR}/mariadb"
+export STACK_TLS_DIR="${STACK_ETC_DIR}/ssl"
+export STACK_WEBROOT="${STACK_VAR_DIR}/www"
+export STACK_VHOSTS_DIR="${STACK_WEBROOT}/sites"
+export STACK_STATE_DIR="${STACK_VAR_DIR}/state"
+export STACK_DB_DATA_DIR="${STACK_VAR_DIR}/db"
+export STACK_DB_SOCKET="${STACK_RUN_DIR}/mariadb.sock"
+export STACK_LAUNCHD_DIR="${STACK_HOME}/launchd"
+export STACK_SITES_AVAILABLE_DIR="${STACK_ETC_DIR}/nginx/sites-available"
+export STACK_SITES_ENABLED_DIR="${STACK_ETC_DIR}/nginx/sites-enabled"
+export STACK_PHP_VERSION_NO_DOT="${STACK_PHP_VERSION//./}"
+
+ensure_command() {
   if ! command -v "$1" >/dev/null 2>&1; then
-    echo "Required command not found: $1"
+    log_error "Required command '$1' not available."
     exit 1
   fi
 }
 
-require_command launchctl
-require_command mkcert
-
-# Derive stack-specific paths.
-export STACK_LISTEN_ADDRESS="${STACK_LISTEN_ADDRESS:-127.0.0.1}"
-export STACK_PROJECT_ROOT="${PROJECT_ROOT}"
-export STACK_CONFIG_DIR="${STACK_HOME}/config"
-export STACK_RUNTIME_DIR="${STACK_HOME}/runtime"
-export STACK_RUN_DIR="${STACK_RUNTIME_DIR}/run"
-export STACK_LOG_DIR="${STACK_RUNTIME_DIR}/logs"
-export STACK_LOG_NGINX_DIR="${STACK_LOG_DIR}/nginx"
-export STACK_LOG_PHP_DIR="${STACK_LOG_DIR}/php"
-export STACK_LOG_MARIADB_DIR="${STACK_LOG_DIR}/mariadb"
-export STACK_TLS_DIR="${STACK_RUNTIME_DIR}/certs"
-export STACK_STATE_DIR="${STACK_RUNTIME_DIR}/state"
-export STACK_WEBROOT="${STACK_RUNTIME_DIR}/webroot"
-export STACK_WEBROOT_PUBLIC="${STACK_WEBROOT}/public"
-export STACK_ADMINER_DIR="${STACK_WEBROOT}/adminer"
-export STACK_VHOSTS_DIR="${STACK_WEBROOT}/sites"
-export STACK_DB_DATA_DIR="${STACK_RUNTIME_DIR}/mariadb/data"
-export STACK_DB_SOCKET="${STACK_RUN_DIR}/mariadb.sock"
-export STACK_LAUNCHD_DOMAIN="${STACK_LAUNCHD_DOMAIN:-dev.ferrosilicon}"
-export STACK_LAUNCHD_DIR="${STACK_HOME}/launchd"
-export STACK_PHP_USER="${STACK_PHP_USER:-${USER}}"
-export STACK_PHP_GROUP="${STACK_PHP_GROUP:-staff}"
-export STACK_ADMINER_FILENAME="${STACK_ADMINER_FILENAME:-adminer.php}"
-export STACK_ENABLE_ADMINER="${STACK_ENABLE_ADMINER:-0}"
-export STACK_PHP_SUPPORTED="8.2 8.3"
-export STACK_MKCERT_HOSTS="${STACK_MKCERT_HOSTS:-${STACK_DEFAULT_DOMAIN} localhost 127.0.0.1 ${STACK_LISTEN_ADDRESS}}"
+ensure_command launchctl
+ensure_command perl
+ensure_command mkcert
+ensure_command nc
 
 STATE_PHP_FILE="${STACK_STATE_DIR}/active_php_version"
 bootstrap_scope="gui/${UID}"
-
-usage() {
-  cat <<'EOF'
-Usage: ferroctl <command> [options]
-
-Commands:
-  start [service]      Start all services or a specific service (nginx|mariadb|php)
-  stop [service]       Stop all services or a specific service
-  restart [service]    Restart all services or a specific service
-  status               Show launchd status for all services
-  switch-php <ver>     Switch active PHP-FPM version (e.g. 8.2 or 8.3)
-  vhost create <host> [docroot]  Create an Nginx vhost and TLS certificate
-  vhost list           List configured vhosts
-EOF
-}
-
-ensure_dirs() {
-  mkdir -p "${STACK_STATE_DIR}" "${STACK_RUN_DIR}"
-}
-
-ensure_dirs
-
-service_label() {
-  local name="$1"
-  case "$name" in
-    nginx) echo "${STACK_LAUNCHD_DOMAIN}.nginx" ;;
-    mariadb) echo "${STACK_LAUNCHD_DOMAIN}.mariadb" ;;
-    php) echo "${STACK_LAUNCHD_DOMAIN}.php$(active_php_version | tr -d .)" ;;
-    php@*)
-      local version="${name#php@}"
-      echo "${STACK_LAUNCHD_DOMAIN}.php${version/./}"
-      ;;
-    *)
-      echo "Unknown service: $name" >&2
-      exit 1
-      ;;
-  esac
-}
-
-plist_path_for() {
-  local name="$1"
-  case "$name" in
-    nginx) echo "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist" ;;
-    mariadb) echo "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.mariadb.plist" ;;
-    php@*)
-      local version="${name#php@}"
-      echo "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.php${version/./}.plist"
-      ;;
-    *)
-      echo "No plist path for service: $name" >&2
-      exit 1
-      ;;
-  esac
-}
-
-bootout_if_loaded() {
-  local label="$1"
-  if launchctl print "${bootstrap_scope}/${label}" >/dev/null 2>&1; then
-    launchctl bootout "${bootstrap_scope}/${label}"
-  fi
-}
-
-bootstrap_agent() {
-  local label="$1"
-  local plist="$2"
-  bootout_if_loaded "$label"
-  launchctl bootstrap "${bootstrap_scope}" "$plist"
-  launchctl enable "${bootstrap_scope}/${label}"
-  launchctl kickstart -k "${bootstrap_scope}/${label}"
-}
 
 active_php_version() {
   if [[ -f "${STATE_PHP_FILE}" ]]; then
     cat "${STATE_PHP_FILE}"
   else
-    echo "${STACK_PHP_VERSION}"
+    printf '%s' "${STACK_PHP_VERSION}"
   fi
 }
 
-set_active_php_version() {
-  echo "$1" > "${STATE_PHP_FILE}"
+label_for_php() {
+  local version="$1"
+  printf '%s.php%s' "${STACK_LAUNCHD_DOMAIN}" "${version/./}"
 }
 
-update_env_default_php() {
-  local value="$1"
-  local files=("${PROJECT_ROOT}/.env" "${STACK_HOME}/.env")
-  for file in "${files[@]}"; do
-    [[ -f "$file" ]] || continue
-    if grep -q "^STACK_PHP_VERSION=" "$file"; then
-      perl -0pi -e "s/^STACK_PHP_VERSION=.*$/STACK_PHP_VERSION=${value}/m" "$file"
-    else
-      printf "%s=%s\n" "STACK_PHP_VERSION" "${value}" >> "$file"
+plist_for_php() {
+  local version="$1"
+  printf '%s/%s.php%s.plist' "${STACK_LAUNCHD_DIR}" "${STACK_LAUNCHD_DOMAIN}" "${version/./}"
+}
+
+agent_loaded() {
+  local label="$1"
+  launchctl print "${bootstrap_scope}/${label}" >/dev/null 2>&1
+}
+
+bootstrap_agent() {
+  local label="$1"
+  local plist="$2"
+  if agent_loaded "${label}"; then
+    launchctl kickstart -k "${bootstrap_scope}/${label}" >/dev/null 2>&1 || true
+  else
+    launchctl bootstrap "${bootstrap_scope}" "${plist}"
+    launchctl enable "${bootstrap_scope}/${label}"
+  fi
+}
+
+bootout_agent() {
+  local label="$1"
+  if agent_loaded "${label}"; then
+    launchctl bootout "${bootstrap_scope}/${label}" >/dev/null 2>&1 || true
+  fi
+}
+
+start_php() {
+  local version="${1:-$(active_php_version)}"
+  bootstrap_agent "$(label_for_php "${version}")" "$(plist_for_php "${version}")"
+}
+
+stop_php() {
+  local version="${1:-$(active_php_version)}"
+  bootout_agent "$(label_for_php "${version}")"
+}
+
+start_mariadb() { bootstrap_agent "${STACK_LAUNCHD_DOMAIN}.mariadb" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.mariadb.plist"; }
+stop_mariadb() { bootout_agent "${STACK_LAUNCHD_DOMAIN}.mariadb"; }
+start_nginx() { bootstrap_agent "${STACK_LAUNCHD_DOMAIN}.nginx" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist"; }
+stop_nginx() { bootout_agent "${STACK_LAUNCHD_DOMAIN}.nginx"; }
+
+reload_nginx() {
+  /opt/homebrew/bin/nginx -s reload -c "${STACK_ETC_DIR}/nginx/nginx.conf" >/dev/null 2>&1 || log_warn "nginx reload returned non-zero"
+}
+
+update_state_php() {
+  local version="$1"
+  mkdir -p "${STACK_STATE_DIR}"
+  printf '%s
+' "${version}" > "${STATE_PHP_FILE}"
+}
+
+update_env_php_version() {
+  local version="$1"
+  for file in "${PROJECT_ROOT}/.env" "${STACK_HOME}/.env"; do
+    [[ -f "${file}" ]] || continue
+    if grep -q '^STACK_PHP_VERSION=' "${file}"; then
+      perl -0pi -e "s/^STACK_PHP_VERSION=.*/STACK_PHP_VERSION=${version}/m" "${file}"
     fi
   done
 }
 
-symlink_php_socket() {
+run_start_sequence() {
   local version="$1"
-  ln -sf "${STACK_RUN_DIR}/php${version/./}-fpm.sock" "${STACK_RUN_DIR}/php-fpm.sock"
+  start_php "${version}"
+  start_mariadb
+  start_nginx
+  log_success "Services started (php → mariadb → nginx)"
 }
 
-start_service() {
-  local name="$1"
-  case "$name" in
-    nginx|mariadb)
-      local label plist
-      label="$(service_label "$name")"
-      plist="$(plist_path_for "$name")"
-      bootstrap_agent "$label" "$plist"
-      ;;
-    php)
-      local version label
-      version="$(active_php_version)"
-      label="$(service_label "php@${version}")"
-      bootstrap_agent "$label" "$(plist_path_for "php@${version}")"
-      symlink_php_socket "$version"
-      ;;
-    *)
-      echo "Unknown service: $name" >&2
-      exit 1
-      ;;
-  esac
+run_stop_sequence() {
+  local version="$1"
+  stop_php "${version}"
+  stop_mariadb
+  stop_nginx
+  log_success "Services stopped (php → mariadb → nginx)"
 }
 
-stop_service() {
-  local name="$1"
-  case "$name" in
-    nginx|mariadb)
-      bootout_if_loaded "$(service_label "$name")"
-      ;;
-    php)
-      local version
-      version="$(active_php_version)"
-      bootout_if_loaded "$(service_label "php@${version}")"
-      ;;
-    *)
-      echo "Unknown service: $name" >&2
-      exit 1
-      ;;
-  esac
-}
+status() {
+  local exit_code=0
+  local active_php="$(active_php_version)"
+  local php_label="$(label_for_php "${active_php}")"
 
-restart_service() {
-  local name="$1"
-  stop_service "$name"
-  start_service "$name"
-}
+  printf "%sService Status%s
+" "${GREEN}" "${RESET}"
+  for label in "${php_label}" "${STACK_LAUNCHD_DOMAIN}.mariadb" "${STACK_LAUNCHD_DOMAIN}.nginx"; do
+    if agent_loaded "${label}"; then
+      printf "  %-35s %s
+" "${label}" "running"
+    else
+      printf "  %-35s %s
+" "${label}" "not running"
+      exit_code=1
+    fi
+  done
 
-status_service() {
-  local name="$1"
-  local label
-  case "$name" in
-    php)
-      local version
-      version="$(active_php_version)"
-      label="$(service_label "php@${version}")"
-      ;;
-    *)
-      label="$(service_label "$name")"
-      ;;
-  esac
-  if launchctl print "${bootstrap_scope}/${label}" >/dev/null 2>&1; then
-    echo "$name: running (${label})"
-  else
-    echo "$name: stopped (${label})"
-  fi
+  printf "
+%sPort checks%s
+" "${GREEN}" "${RESET}"
+  for entry in "HTTP ${STACK_HTTP_PORT}" "HTTPS ${STACK_HTTPS_PORT}" "MariaDB ${STACK_DB_PORT}"; do
+    read -r name port <<<"${entry}"
+    if nc -z 127.0.0.1 "${port}" >/dev/null 2>&1; then
+      printf "  %-8s port %-6s reachable
+" "${name}" "${port}"
+    else
+      printf "  %-8s port %-6s unreachable
+" "${name}" "${port}"
+      exit_code=1
+    fi
+  done
+
+  printf "
+%sSocket checks%s
+" "${GREEN}" "${RESET}"
+  local php_socket="${STACK_RUN_DIR}/php${active_php//./}-fpm.sock"
+  local generic_socket="${STACK_RUN_DIR}/php-fpm.sock"
+  for socket in "${php_socket}" "${generic_socket}" "${STACK_DB_SOCKET}"; do
+    if [[ -S "${socket}" ]]; then
+      printf "  %-40s present
+" "${socket}"
+    else
+      printf "  %-40s missing
+" "${socket}"
+      exit_code=1
+    fi
+  done
+
+  exit "${exit_code}"
 }
 
 switch_php() {
   local new_version="$1"
   if [[ " ${STACK_PHP_SUPPORTED} " != *" ${new_version} "* ]]; then
-    echo "PHP version ${new_version} is not supported (${STACK_PHP_SUPPORTED})"
+    log_error "Unsupported PHP version: ${new_version}. Supported: ${STACK_PHP_SUPPORTED}"
     exit 1
   fi
-  local current
-  current="$(active_php_version)"
+  local current="$(active_php_version)"
   if [[ "${current}" == "${new_version}" ]]; then
-    echo "PHP ${new_version} is already active."
-    exit 0
+    log_info "PHP ${new_version} is already active."
+    return
   fi
-  stop_service php
-  bootout_if_loaded "$(service_label "php@${current}")"
-  bootstrap_agent "$(service_label "php@${new_version}")" "$(plist_path_for "php@${new_version}")"
-  symlink_php_socket "${new_version}"
-  set_active_php_version "${new_version}"
-  update_env_default_php "${new_version}"
-  echo "Switched PHP to ${new_version}"
+
+  log_info "Switching PHP from ${current} to ${new_version}"
+  stop_php "${current}"
+  start_php "${new_version}"
+  ln -sf "${STACK_RUN_DIR}/php${new_version/./}-fpm.sock" "${STACK_RUN_DIR}/php-fpm.sock"
+  update_state_php "${new_version}"
+  update_env_php_version "${new_version}"
+  local from="${current//./}"
+  local to="${new_version//./}"
+  if compgen -G "${STACK_SITES_AVAILABLE_DIR}/*.conf" >/dev/null; then
+    find "${STACK_SITES_AVAILABLE_DIR}" -maxdepth 1 -type f -name "*.conf" -exec perl -0pi -e "s#php${from}-fpm\.sock#php${to}-fpm.sock#g" {} +
+  fi
+  reload_nginx
+  log_success "PHP ${new_version} is active."
 }
 
-reload_nginx() {
-  /opt/homebrew/bin/nginx -s reload -c "${STACK_CONFIG_DIR}/nginx/nginx.conf"
-}
+vhost_add() {
+  local domain="$1"
+  local docroot="${2:-${STACK_VHOSTS_DIR}/${domain}}"
+  docroot="${docroot%/}"
+  local available="${STACK_SITES_AVAILABLE_DIR}/${domain}.conf"
+  local enabled="${STACK_SITES_ENABLED_DIR}/${domain}.conf"
+  local cert="${STACK_TLS_DIR}/${domain}.pem"
+  local key="${STACK_TLS_DIR}/${domain}-key.pem"
 
-create_vhost() {
-  local host="$1"
-  local docroot="${2:-${STACK_VHOSTS_DIR}/${host}}"
-  local available_path="${STACK_CONFIG_DIR}/nginx/sites-available/${host}.conf"
-  local enabled_path="${STACK_CONFIG_DIR}/nginx/sites-enabled/${host}.conf"
-
-  if [[ -f "${available_path}" ]]; then
-    echo "Vhost already exists at ${available_path}"
+  if [[ -f "${available}" ]]; then
+    log_error "Vhost ${domain} already exists at ${available}"
     exit 1
   fi
 
   mkdir -p "${docroot}/public"
-
-  local cert="${STACK_TLS_DIR}/${host}.pem"
-  local key="${STACK_TLS_DIR}/${host}-key.pem"
-  mkcert -cert-file "${cert}" -key-file "${key}" "${host}"
-
-  local template="${STACK_CONFIG_DIR}/nginx/sites-available/template.conf"
-  if [[ ! -f "${template}" ]]; then
-    echo "Missing vhost template at ${template}"
-    exit 1
+  if [[ ! -f "${docroot}/public/index.php" ]]; then
+    cat > "${docroot}/public/index.php" <<PHP
+<?php echo 'Site ' . htmlspecialchars('${domain}', ENT_QUOTES); ?>
+PHP
   fi
 
-  perl -pe "s/__SERVER_NAME__/${host}/g; s#__DOC_ROOT__#${docroot}/public#g" "${template}" > "${available_path}"
-  ln -sf "../sites-available/${host}.conf" "${enabled_path}"
+  if [[ ! -f "${cert}" || ! -f "${key}" ]]; then
+    log_info "Generating certificate for ${domain}"
+    mkcert -cert-file "${cert}" -key-file "${key}" "${domain}" "*.${domain}"
+    chmod 600 "${cert}" "${key}"
+  fi
 
-  reload_nginx
+  cat > "${available}" <<EOF
+server {
+    listen ${STACK_HTTP_PORT};
+    listen ${STACK_HTTPS_PORT} ssl http2;
+    server_name ${domain};
 
-  cat <<EOF
-Created vhost:
-  Host: ${host}
-  Document root: ${docroot}/public
-  Config: ${available_path}
-  TLS: ${cert}
-Remember to add ${host} to your /etc/hosts if needed.
+    root ${docroot}/public;
+    index index.php index.html;
+
+    ssl_certificate ${cert};
+    ssl_certificate_key ${key};
+
+    location / {
+        try_files \$uri \$uri/ /index.php?\$query_string;
+    }
+
+    location ~ \.php$ {
+        include ${STACK_ETC_DIR}/nginx/fastcgi_params;
+        fastcgi_pass unix:${STACK_RUN_DIR}/php${STACK_PHP_VERSION_NO_DOT}-fpm.sock;
+        fastcgi_index index.php;
+    }
+}
 EOF
+
+  ln -sf "../sites-available/${domain}.conf" "${enabled}"
+  reload_nginx
+  log_success "Virtual host ${domain} added (docroot ${docroot}/public)."
 }
 
-list_vhosts() {
-  find "${STACK_CONFIG_DIR}/nginx/sites-available" -maxdepth 1 -type f -name "*.conf" -print
-}
-
-command="${1:-}"
-case "$command" in
+case "${1:-}" in
   start)
-    shift
+    shift || true
     if [[ $# -eq 0 ]]; then
-      start_service nginx
-      start_service mariadb
-      start_service php
+      run_start_sequence "$(active_php_version)"
     else
-      start_service "$1"
+      case "$1" in
+        php)
+          start_php "$(active_php_version)"
+          ;;
+        mariadb)
+          start_mariadb
+          ;;
+        nginx)
+          start_nginx
+          ;;
+        php@8.2|php@8.3)
+          start_php "${1#php@}"
+          ;;
+        *)
+          log_error "Unknown service: $1"
+          exit 1
+          ;;
+      esac
     fi
     ;;
   stop)
-    shift
+    shift || true
     if [[ $# -eq 0 ]]; then
-      stop_service php
-      stop_service nginx
-      stop_service mariadb
+      run_stop_sequence "$(active_php_version)"
     else
-      stop_service "$1"
+      case "$1" in
+        php)
+          stop_php "$(active_php_version)"
+          ;;
+        mariadb)
+          stop_mariadb
+          ;;
+        nginx)
+          stop_nginx
+          ;;
+        php@8.2|php@8.3)
+          stop_php "${1#php@}"
+          ;;
+        *)
+          log_error "Unknown service: $1"
+          exit 1
+          ;;
+      esac
     fi
     ;;
   restart)
-    shift
+    shift || true
     if [[ $# -eq 0 ]]; then
-      restart_service nginx
-      restart_service mariadb
-      restart_service php
+      current="$(active_php_version)"
+      run_stop_sequence "${current}"
+      run_start_sequence "${current}"
     else
-      restart_service "$1"
+      "$0" stop "$1"
+      "$0" start "$1"
     fi
     ;;
   status)
-    status_service nginx
-    status_service mariadb
-    status_service php
+    shift || true
+    status
     ;;
   switch-php)
     shift || true
-    if [[ $# -lt 1 ]]; then
-      echo "Usage: ferroctl switch-php <version>"
+    if [[ $# -ne 1 ]]; then
+      log_error "Usage: ferroctl switch-php <8.2|8.3>"
       exit 1
     fi
     switch_php "$1"
     ;;
   vhost)
     shift || true
-    subcmd="${1:-}"
-    case "$subcmd" in
-      create)
+    case "${1:-}" in
+      add)
         shift || true
         if [[ $# -lt 1 ]]; then
-          echo "Usage: ferroctl vhost create <host> [docroot]"
+          log_error "Usage: ferroctl vhost add <domain> [docroot]"
           exit 1
         fi
-        create_vhost "$1" "${2:-}"
+        vhost_add "$1" "${2:-}"
         ;;
       list)
-        list_vhosts
+        find "${STACK_SITES_AVAILABLE_DIR}" -maxdepth 1 -type f -name "*.conf" -print
         ;;
       *)
-        echo "Unknown vhost subcommand"
+        log_error "Usage: ferroctl vhost add <domain> [docroot] | vhost list"
         exit 1
         ;;
     esac
     ;;
   ""|-h|--help)
-    usage
+    cat <<'EOF'
+Usage: ferroctl <command>
+  start [service]      Start all services (php → mariadb → nginx) or a specific one
+  stop [service]       Stop all services (php → mariadb → nginx) or a specific one
+  restart [service]    Restart all services in safe order or a specific one
+  status               Show launchd status, ports, and sockets
+  switch-php <ver>     Switch active PHP-FPM version (8.2 or 8.3)
+  vhost add <domain> [docroot]
+  vhost list
+EOF
     ;;
   *)
-    echo "Unknown command: $command"
-    usage
+    log_error "Unknown command: $1"
     exit 1
     ;;
-esac
+ esac

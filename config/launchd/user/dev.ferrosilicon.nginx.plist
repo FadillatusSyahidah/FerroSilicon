@@ -8,23 +8,20 @@
     <array>
         <string>/opt/homebrew/bin/nginx</string>
         <string>-c</string>
-        <string>${STACK_CONFIG_DIR}/nginx/nginx.conf</string>
+        <string>${STACK_HOME}/etc/nginx/nginx.conf</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
-    <dict>
-        <key>SuccessfulExit</key>
-        <false/>
-    </dict>
+    <true/>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
         <string>/opt/homebrew/bin:/usr/bin:/bin</string>
     </dict>
     <key>StandardOutPath</key>
-    <string>${STACK_LOG_NGINX_DIR}/launchd-out.log</string>
+    <string>${STACK_HOME}/var/log/nginx/launchd.out</string>
     <key>StandardErrorPath</key>
-    <string>${STACK_LOG_NGINX_DIR}/launchd-err.log</string>
+    <string>${STACK_HOME}/var/log/nginx/launchd.err</string>
 </dict>
 </plist>
