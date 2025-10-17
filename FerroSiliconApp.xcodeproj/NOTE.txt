@@ -1,0 +1,2 @@
+Open `Package.swift` in Xcode to work with the SwiftUI app. This project placeholder exists to keep the directory structure consistent.
+

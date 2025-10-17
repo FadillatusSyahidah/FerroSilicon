@@ -1,0 +1,5 @@
+${FERRO_SERVER_NAME}
+localhost
+127.0.0.1
+${FERRO_LISTEN_ADDRESS}
+
