@@ -1,0 +1,41 @@
+{
+  "": {
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/master.swiftdeps"
+  },
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/CommandRunner.swift": {
+    "dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/CommandRunner.d",
+    "object": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/CommandRunner.swift.o",
+    "swiftmodule": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/CommandRunner~partial.swiftmodule",
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/CommandRunner.swiftdeps"
+  },
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/ContentView.swift": {
+    "dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ContentView.d",
+    "object": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ContentView.swift.o",
+    "swiftmodule": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ContentView~partial.swiftmodule",
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ContentView.swiftdeps"
+  },
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/FerroConfig.swift": {
+    "dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroConfig.d",
+    "object": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroConfig.swift.o",
+    "swiftmodule": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroConfig~partial.swiftmodule",
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroConfig.swiftdeps"
+  },
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/FerroSiliconApp.swift": {
+    "dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroSiliconApp.d",
+    "object": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroSiliconApp.swift.o",
+    "swiftmodule": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroSiliconApp~partial.swiftmodule",
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/FerroSiliconApp.swiftdeps"
+  },
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/LogTailer.swift": {
+    "dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/LogTailer.d",
+    "object": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/LogTailer.swift.o",
+    "swiftmodule": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/LogTailer~partial.swiftmodule",
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/LogTailer.swiftdeps"
+  },
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/ServiceManager.swift": {
+    "dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ServiceManager.d",
+    "object": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ServiceManager.swift.o",
+    "swiftmodule": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ServiceManager~partial.swiftmodule",
+    "swift-dependencies": "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/ServiceManager.swiftdeps"
+  }
+}

@@ -6,7 +6,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 ENV_FILE=""
-if [[ -f "${PROJECT_ROOT}/.env" ]]; then
+if [[ -n "${STACK_ENV_PATH:-}" && -f "${STACK_ENV_PATH}" ]]; then
+  ENV_FILE="${STACK_ENV_PATH}"
+elif [[ -f "${PROJECT_ROOT}/.env" ]]; then
   ENV_FILE="${PROJECT_ROOT}/.env"
 elif [[ -f "${HOME}/.ferrosilicon/.env" ]]; then
   ENV_FILE="${HOME}/.ferrosilicon/.env"
@@ -21,12 +23,9 @@ set +a
 
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}"
 
-STATE_PHP_FILE="${FERRO_STATE_DIR}/active_php_version"
-
 require_command() {
-  local cmd="$1"
-  if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "Required command not found: $cmd"
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "Required command not found: $1"
     exit 1
   fi
 }
@@ -34,11 +33,35 @@ require_command() {
 require_command launchctl
 require_command mkcert
 
-ensure_dirs() {
-  mkdir -p "${FERRO_STATE_DIR}" "${FERRO_RUN_DIR}"
-}
+# Derive stack-specific paths.
+export STACK_LISTEN_ADDRESS="${STACK_LISTEN_ADDRESS:-127.0.0.1}"
+export STACK_PROJECT_ROOT="${PROJECT_ROOT}"
+export STACK_CONFIG_DIR="${STACK_HOME}/config"
+export STACK_RUNTIME_DIR="${STACK_HOME}/runtime"
+export STACK_RUN_DIR="${STACK_RUNTIME_DIR}/run"
+export STACK_LOG_DIR="${STACK_RUNTIME_DIR}/logs"
+export STACK_LOG_NGINX_DIR="${STACK_LOG_DIR}/nginx"
+export STACK_LOG_PHP_DIR="${STACK_LOG_DIR}/php"
+export STACK_LOG_MARIADB_DIR="${STACK_LOG_DIR}/mariadb"
+export STACK_TLS_DIR="${STACK_RUNTIME_DIR}/certs"
+export STACK_STATE_DIR="${STACK_RUNTIME_DIR}/state"
+export STACK_WEBROOT="${STACK_RUNTIME_DIR}/webroot"
+export STACK_WEBROOT_PUBLIC="${STACK_WEBROOT}/public"
+export STACK_ADMINER_DIR="${STACK_WEBROOT}/adminer"
+export STACK_VHOSTS_DIR="${STACK_WEBROOT}/sites"
+export STACK_DB_DATA_DIR="${STACK_RUNTIME_DIR}/mariadb/data"
+export STACK_DB_SOCKET="${STACK_RUN_DIR}/mariadb.sock"
+export STACK_LAUNCHD_DOMAIN="${STACK_LAUNCHD_DOMAIN:-dev.ferrosilicon}"
+export STACK_LAUNCHD_DIR="${STACK_HOME}/launchd"
+export STACK_PHP_USER="${STACK_PHP_USER:-${USER}}"
+export STACK_PHP_GROUP="${STACK_PHP_GROUP:-staff}"
+export STACK_ADMINER_FILENAME="${STACK_ADMINER_FILENAME:-adminer.php}"
+export STACK_ENABLE_ADMINER="${STACK_ENABLE_ADMINER:-0}"
+export STACK_PHP_SUPPORTED="8.2 8.3"
+export STACK_MKCERT_HOSTS="${STACK_MKCERT_HOSTS:-${STACK_DEFAULT_DOMAIN} localhost 127.0.0.1 ${STACK_LISTEN_ADDRESS}}"
 
-ensure_dirs
+STATE_PHP_FILE="${STACK_STATE_DIR}/active_php_version"
+bootstrap_scope="gui/${UID}"
 
 usage() {
   cat <<'EOF'
@@ -55,17 +78,21 @@ Commands:
 EOF
 }
 
-bootstrap_scope="gui/${UID}"
+ensure_dirs() {
+  mkdir -p "${STACK_STATE_DIR}" "${STACK_RUN_DIR}"
+}
+
+ensure_dirs
 
 service_label() {
   local name="$1"
   case "$name" in
-    nginx) echo "${FERRO_LAUNCHD_DOMAIN}.nginx" ;;
-    mariadb) echo "${FERRO_LAUNCHD_DOMAIN}.mariadb" ;;
-    php) echo "${FERRO_LAUNCHD_DOMAIN}.php$(active_php_version | tr -d .)" ;;
+    nginx) echo "${STACK_LAUNCHD_DOMAIN}.nginx" ;;
+    mariadb) echo "${STACK_LAUNCHD_DOMAIN}.mariadb" ;;
+    php) echo "${STACK_LAUNCHD_DOMAIN}.php$(active_php_version | tr -d .)" ;;
     php@*)
       local version="${name#php@}"
-      echo "${FERRO_LAUNCHD_DOMAIN}.php${version/./}"
+      echo "${STACK_LAUNCHD_DOMAIN}.php${version/./}"
       ;;
     *)
       echo "Unknown service: $name" >&2
@@ -77,11 +104,11 @@ service_label() {
 plist_path_for() {
   local name="$1"
   case "$name" in
-    nginx) echo "${FERRO_BASE_DIR}/launchd/com.ferrosilicon.nginx.plist" ;;
-    mariadb) echo "${FERRO_BASE_DIR}/launchd/com.ferrosilicon.mariadb.plist" ;;
+    nginx) echo "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist" ;;
+    mariadb) echo "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.mariadb.plist" ;;
     php@*)
       local version="${name#php@}"
-      echo "${FERRO_BASE_DIR}/launchd/com.ferrosilicon.php${version/./}.plist"
+      echo "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.php${version/./}.plist"
       ;;
     *)
       echo "No plist path for service: $name" >&2
@@ -110,48 +137,44 @@ active_php_version() {
   if [[ -f "${STATE_PHP_FILE}" ]]; then
     cat "${STATE_PHP_FILE}"
   else
-    echo "${FERRO_DEFAULT_PHP}"
+    echo "${STACK_PHP_VERSION}"
   fi
 }
 
 set_active_php_version() {
-  local version="$1"
-  echo "$version" > "${STATE_PHP_FILE}"
+  echo "$1" > "${STATE_PHP_FILE}"
 }
 
-update_env_var() {
-  local key="$1"
-  local value="$2"
-  local files=("${PROJECT_ROOT}/.env" "${FERRO_BASE_DIR}/.env")
+update_env_default_php() {
+  local value="$1"
+  local files=("${PROJECT_ROOT}/.env" "${STACK_HOME}/.env")
   for file in "${files[@]}"; do
     [[ -f "$file" ]] || continue
-    if grep -q "^${key}=" "$file"; then
-      perl -0pi -e "s/^${key}=.*$/${key}=${value}/m" "$file"
+    if grep -q "^STACK_PHP_VERSION=" "$file"; then
+      perl -0pi -e "s/^STACK_PHP_VERSION=.*$/STACK_PHP_VERSION=${value}/m" "$file"
     else
-      printf "%s=%s\n" "$key" "$value" >> "$file"
+      printf "%s=%s\n" "STACK_PHP_VERSION" "${value}" >> "$file"
     fi
   done
 }
 
 symlink_php_socket() {
   local version="$1"
-  ln -sf "${FERRO_RUN_DIR}/php${version/./}-fpm.sock" "${FERRO_RUN_DIR}/php-fpm.sock"
+  ln -sf "${STACK_RUN_DIR}/php${version/./}-fpm.sock" "${STACK_RUN_DIR}/php-fpm.sock"
 }
 
 start_service() {
   local name="$1"
   case "$name" in
     nginx|mariadb)
-      local label
+      local label plist
       label="$(service_label "$name")"
-      local plist
       plist="$(plist_path_for "$name")"
       bootstrap_agent "$label" "$plist"
       ;;
     php)
-      local version
+      local version label
       version="$(active_php_version)"
-      local label
       label="$(service_label "php@${version}")"
       bootstrap_agent "$label" "$(plist_path_for "php@${version}")"
       symlink_php_socket "$version"
@@ -209,8 +232,8 @@ status_service() {
 
 switch_php() {
   local new_version="$1"
-  if [[ " ${FERRO_AVAILABLE_PHP} " != *" ${new_version} "* ]]; then
-    echo "PHP version ${new_version} is not in FERRO_AVAILABLE_PHP (${FERRO_AVAILABLE_PHP})"
+  if [[ " ${STACK_PHP_SUPPORTED} " != *" ${new_version} "* ]]; then
+    echo "PHP version ${new_version} is not supported (${STACK_PHP_SUPPORTED})"
     exit 1
   fi
   local current
@@ -224,37 +247,39 @@ switch_php() {
   bootstrap_agent "$(service_label "php@${new_version}")" "$(plist_path_for "php@${new_version}")"
   symlink_php_socket "${new_version}"
   set_active_php_version "${new_version}"
-  update_env_var "FERRO_DEFAULT_PHP" "${new_version}"
+  update_env_default_php "${new_version}"
   echo "Switched PHP to ${new_version}"
 }
 
 reload_nginx() {
-  /opt/homebrew/bin/nginx -s reload -c "${FERRO_CONFIG_DIR}/nginx/nginx.conf"
+  /opt/homebrew/bin/nginx -s reload -c "${STACK_CONFIG_DIR}/nginx/nginx.conf"
 }
 
 create_vhost() {
   local host="$1"
-  local docroot="${2:-${FERRO_VHOSTS_DIR}/${host}}"
-  local conf_path="${FERRO_CONFIG_DIR}/nginx/vhosts/${host}.conf"
+  local docroot="${2:-${STACK_VHOSTS_DIR}/${host}}"
+  local available_path="${STACK_CONFIG_DIR}/nginx/sites-available/${host}.conf"
+  local enabled_path="${STACK_CONFIG_DIR}/nginx/sites-enabled/${host}.conf"
 
-  if [[ -f "${conf_path}" ]]; then
-    echo "Vhost already exists at ${conf_path}"
+  if [[ -f "${available_path}" ]]; then
+    echo "Vhost already exists at ${available_path}"
     exit 1
   fi
 
   mkdir -p "${docroot}/public"
 
-  local cert="${FERRO_TLS_CERT_DIR}/${host}.pem"
-  local key="${FERRO_TLS_CERT_DIR}/${host}-key.pem"
+  local cert="${STACK_TLS_DIR}/${host}.pem"
+  local key="${STACK_TLS_DIR}/${host}-key.pem"
   mkcert -cert-file "${cert}" -key-file "${key}" "${host}"
 
-  local template="${FERRO_CONFIG_DIR}/nginx/vhosts/template.conf"
+  local template="${STACK_CONFIG_DIR}/nginx/sites-available/template.conf"
   if [[ ! -f "${template}" ]]; then
     echo "Missing vhost template at ${template}"
     exit 1
   fi
 
-  perl -pe "s/__SERVER_NAME__/${host}/g; s#__DOC_ROOT__#${docroot}/public#g" "${template}" > "${conf_path}"
+  perl -pe "s/__SERVER_NAME__/${host}/g; s#__DOC_ROOT__#${docroot}/public#g" "${template}" > "${available_path}"
+  ln -sf "../sites-available/${host}.conf" "${enabled_path}"
 
   reload_nginx
 
@@ -262,14 +287,14 @@ create_vhost() {
 Created vhost:
   Host: ${host}
   Document root: ${docroot}/public
-  Config: ${conf_path}
+  Config: ${available_path}
   TLS: ${cert}
 Remember to add ${host} to your /etc/hosts if needed.
 EOF
 }
 
 list_vhosts() {
-  find "${FERRO_CONFIG_DIR}/nginx/vhosts" -maxdepth 1 -type f -name "*.conf" -print
+  find "${STACK_CONFIG_DIR}/nginx/sites-available" -maxdepth 1 -type f -name "*.conf" -print
 }
 
 command="${1:-}"

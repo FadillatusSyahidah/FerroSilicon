@@ -1,0 +1,47 @@
+client:
+  name: basic
+  file-system: device-agnostic
+tools: {}
+targets:
+  "FerroSiliconApp-arm64-apple-macosx15.0-debug.module": ["<FerroSiliconApp-arm64-apple-macosx15.0-debug.module>"]
+  "PackageStructure": ["<PackageStructure>"]
+  "main": ["<FerroSiliconApp-arm64-apple-macosx15.0-debug.module>"]
+  "test": ["<FerroSiliconApp-arm64-apple-macosx15.0-debug.module>"]
+default: "main"
+nodes:
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/":
+    is-directory-structure: true
+    content-exclusion-patterns: [".git",".build"]
+commands:
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/sources":
+    tool: write-auxiliary-file
+    inputs: ["<sources-file-list>","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/CommandRunner.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/ContentView.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/FerroConfig.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/FerroSiliconApp.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/LogTailer.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/ServiceManager.swift"]
+    outputs: ["/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/sources"]
+    description: "Write auxiliary file /Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/sources"
+
+  "/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/swift-version--1AB21518FC5DEDBE.txt":
+    tool: write-auxiliary-file
+    inputs: ["<swift-get-version>","/Library/Developer/CommandLineTools/usr/bin/swiftc"]
+    outputs: ["/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/swift-version--1AB21518FC5DEDBE.txt"]
+    always-out-of-date: "true"
+    description: "Write auxiliary file /Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/swift-version--1AB21518FC5DEDBE.txt"
+
+  "<FerroSiliconApp-arm64-apple-macosx15.0-debug.module>":
+    tool: phony
+    inputs: ["/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/Modules/FerroSiliconApp.swiftmodule"]
+    outputs: ["<FerroSiliconApp-arm64-apple-macosx15.0-debug.module>"]
+
+  "C.FerroSiliconApp-arm64-apple-macosx15.0-debug.module":
+    tool: shell
+    inputs: ["/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/CommandRunner.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/ContentView.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/FerroConfig.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/FerroSiliconApp.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/LogTailer.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/ServiceManager.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/swift-version--1AB21518FC5DEDBE.txt","/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/sources"]
+    outputs: ["/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/Modules/FerroSiliconApp.swiftmodule"]
+    description: "Compiling Swift Module 'FerroSiliconApp' (6 sources)"
+    args: ["/Library/Developer/CommandLineTools/usr/bin/swiftc","-module-name","FerroSiliconApp","-emit-dependencies","-emit-module","-emit-module-path","/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/Modules/FerroSiliconApp.swiftmodule","-output-file-map","/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/output-file-map.json","-incremental","@/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/FerroSiliconApp.build/sources","-I","/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/Modules","-target","arm64-apple-macosx14.0","-enable-batch-mode","-Onone","-enable-testing","-j8","-DSWIFT_PACKAGE","-DDEBUG","-module-cache-path","/Users/muhiqbalhakim/Dev/FerroSilicon/.build/index-build/arm64-apple-macosx/debug/ModuleCache","-parseable-output","-Xfrontend","-entry-point-function-name","-Xfrontend","FerroSiliconApp_main","-swift-version","5","-Xfrontend","-experimental-lazy-typecheck","-Xfrontend","-experimental-skip-all-function-bodies","-Xfrontend","-experimental-allow-module-with-compiler-errors","-Xfrontend","-empty-abi-descriptor","-F","/Library/Developer/CommandLineTools/Library/Developer/Frameworks","-sdk","/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk","-g","-Xcc","-isysroot","-Xcc","/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk","-Xcc","-fPIC","-Xcc","-g","-package-name","ferrosilicon"]
+
+  "PackageStructure":
+    tool: package-structure-tool
+    inputs: ["/Users/muhiqbalhakim/Dev/FerroSilicon/Sources/FerroSiliconApp/","/Users/muhiqbalhakim/Dev/FerroSilicon/Package.swift","/Users/muhiqbalhakim/Dev/FerroSilicon/Package.resolved"]
+    outputs: ["<PackageStructure>"]
+    description: "Planning build"
+    allow-missing-inputs: true
+

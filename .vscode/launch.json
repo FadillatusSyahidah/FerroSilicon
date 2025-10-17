@@ -1,0 +1,22 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:FerroSilicon}",
+            "name": "Debug FerroSiliconApp",
+            "program": "${workspaceFolder:FerroSilicon}/.build/debug/FerroSiliconApp",
+            "preLaunchTask": "swift: Build Debug FerroSiliconApp"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:FerroSilicon}",
+            "name": "Release FerroSiliconApp",
+            "program": "${workspaceFolder:FerroSilicon}/.build/release/FerroSiliconApp",
+            "preLaunchTask": "swift: Build Release FerroSiliconApp"
+        }
+    ]
+}

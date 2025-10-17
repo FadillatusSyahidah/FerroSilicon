@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>${STACK_LAUNCHD_DOMAIN}.php83</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/opt/php@8.3/sbin/php-fpm</string>
+        <string>--nodaemonize</string>
+        <string>--php-ini</string>
+        <string>${STACK_CONFIG_DIR}/php/8.3/php.ini</string>
+        <string>--fpm-config</string>
+        <string>${STACK_CONFIG_DIR}/php/8.3/php-fpm.conf</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/opt/php@8.3/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>${STACK_LOG_PHP_DIR}/php83-launchd-out.log</string>
+    <key>StandardErrorPath</key>
+    <string>${STACK_LOG_PHP_DIR}/php83-launchd-err.log</string>
+</dict>
+</plist>

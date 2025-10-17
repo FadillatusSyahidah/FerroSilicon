@@ -1,0 +1,293 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2F4A6E4C2A6E3C3C00A7B5F1 /* AppMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E3F2A6E3C3C00A7B5F1 /* AppMain.swift */; };
+		2F4A6E4D2A6E3C3C00A7B5F1 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E402A6E3C3C00A7B5F1 /* DashboardView.swift */; };
+		2F4A6E4E2A6E3C3C00A7B5F1 /* LogsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E412A6E3C3C00A7B5F1 /* LogsView.swift */; };
+		2F4A6E4F2A6E3C3C00A7B5F1 /* VhostWizardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E422A6E3C3C00A7B5F1 /* VhostWizardView.swift */; };
+		2F4A6E502A6E3C3C00A7B5F1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E432A6E3C3C00A7B5F1 /* SettingsView.swift */; };
+		2F4A6E512A6E3C3C00A7B5F1 /* LaunchdService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E442A6E3C3C00A7B5F1 /* LaunchdService.swift */; };
+		2F4A6E522A6E3C3C00A7B5F1 /* CLIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E452A6E3C3C00A7B5F1 /* CLIService.swift */; };
+		2F4A6E532A6E3C3C00A7B5F1 /* TailService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E462A6E3C3C00A7B5F1 /* TailService.swift */; };
+		2F4A6E542A6E3C3C00A7B5F1 /* ServiceStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A6E472A6E3C3C00A7B5F1 /* ServiceStatus.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		2F4A6E3F2A6E3C3C00A7B5F1 /* AppMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMain.swift; sourceTree = "<group>"; };
+		2F4A6E402A6E3C3C00A7B5F1 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		2F4A6E412A6E3C3C00A7B5F1 /* LogsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsView.swift; sourceTree = "<group>"; };
+		2F4A6E422A6E3C3C00A7B5F1 /* VhostWizardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VhostWizardView.swift; sourceTree = "<group>"; };
+		2F4A6E432A6E3C3C00A7B5F1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		2F4A6E442A6E3C3C00A7B5F1 /* LaunchdService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchdService.swift; sourceTree = "<group>"; };
+		2F4A6E452A6E3C3C00A7B5F1 /* CLIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIService.swift; sourceTree = "<group>"; };
+		2F4A6E462A6E3C3C00A7B5F1 /* TailService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TailService.swift; sourceTree = "<group>"; };
+		2F4A6E472A6E3C3C00A7B5F1 /* ServiceStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceStatus.swift; sourceTree = "<group>"; };
+		2F4A6E482A6E3C3C00A7B5F1 /* FerroSilicon.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FerroSilicon.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2F4A6E4A2A6E3C3C00A7B5F1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2F4A6E392A6E3C3C00A7B5F1 = {
+			isa = PBXGroup;
+			children = (
+				2F4A6E3B2A6E3C3C00A7B5F1 /* Sources */,
+				2F4A6E3A2A6E3C3C00A7B5F1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		2F4A6E3A2A6E3C3C00A7B5F1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2F4A6E482A6E3C3C00A7B5F1 /* FerroSilicon.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2F4A6E3B2A6E3C3C00A7B5F1 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				2F4A6E3F2A6E3C3C00A7B5F1 /* AppMain.swift */,
+				2F4A6E3E2A6E3C3C00A7B5F1 /* Models */,
+				2F4A6E3D2A6E3C3C00A7B5F1 /* Services */,
+				2F4A6E3C2A6E3C3C00A7B5F1 /* Views */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		2F4A6E3C2A6E3C3C00A7B5F1 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				2F4A6E402A6E3C3C00A7B5F1 /* DashboardView.swift */,
+				2F4A6E412A6E3C3C00A7B5F1 /* LogsView.swift */,
+				2F4A6E422A6E3C3C00A7B5F1 /* VhostWizardView.swift */,
+				2F4A6E432A6E3C3C00A7B5F1 /* SettingsView.swift */,
+			);
+			name = Views;
+			sourceTree = "<group>";
+		};
+		2F4A6E3D2A6E3C3C00A7B5F1 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				2F4A6E452A6E3C3C00A7B5F1 /* CLIService.swift */,
+				2F4A6E442A6E3C3C00A7B5F1 /* LaunchdService.swift */,
+				2F4A6E462A6E3C3C00A7B5F1 /* TailService.swift */,
+			);
+			name = Services;
+			sourceTree = "<group>";
+		};
+		2F4A6E3E2A6E3C3C00A7B5F1 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				2F4A6E472A6E3C3C00A7B5F1 /* ServiceStatus.swift */,
+			);
+			name = Models;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2F4A6E352A6E3C3C00A7B5F1 /* FerroSilicon */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2F4A6E362A6E3C3C00A7B5F1 /* Build configuration list for PBXNativeTarget "FerroSilicon" */;
+			buildPhases = (
+				2F4A6E492A6E3C3C00A7B5F1 /* Sources */,
+				2F4A6E4A2A6E3C3C00A7B5F1 /* Frameworks */,
+				2F4A6E4B2A6E3C3C00A7B5F1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FerroSilicon;
+			productName = FerroSilicon;
+			productReference = 2F4A6E482A6E3C3C00A7B5F1 /* FerroSilicon.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2F4A6E312A6E3C3C00A7B5F1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1530;
+				ORGANIZATIONNAME = FerroSilicon;
+			};
+			buildConfigurationList = 2F4A6E322A6E3C3C00A7B5F1 /* Build configuration list for PBXProject "FerroSilicon" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+			);
+			mainGroup = 2F4A6E392A6E3C3C00A7B5F1;
+			productRefGroup = 2F4A6E3A2A6E3C3C00A7B5F1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2F4A6E352A6E3C3C00A7B5F1 /* FerroSilicon */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2F4A6E4B2A6E3C3C00A7B5F1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2F4A6E492A6E3C3C00A7B5F1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2F4A6E4C2A6E3C3C00A7B5F1 /* AppMain.swift in Sources */,
+				2F4A6E4D2A6E3C3C00A7B5F1 /* DashboardView.swift in Sources */,
+				2F4A6E4E2A6E3C3C00A7B5F1 /* LogsView.swift in Sources */,
+				2F4A6E4F2A6E3C3C00A7B5F1 /* VhostWizardView.swift in Sources */,
+				2F4A6E502A6E3C3C00A7B5F1 /* SettingsView.swift in Sources */,
+				2F4A6E512A6E3C3C00A7B5F1 /* LaunchdService.swift in Sources */,
+				2F4A6E522A6E3C3C00A7B5F1 /* CLIService.swift in Sources */,
+				2F4A6E532A6E3C3C00A7B5F1 /* TailService.swift in Sources */,
+				2F4A6E542A6E3C3C00A7B5F1 /* ServiceStatus.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2F4A6E332A6E3C3C00A7B5F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.9;
+				USE_HEADERMAP = YES;
+			};
+			name = Debug;
+		};
+		2F4A6E342A6E3C3C00A7B5F1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				USE_HEADERMAP = YES;
+			};
+			name = Release;
+		};
+		2F4A6E372A6E3C3C00A7B5F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = FerroSilicon;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2024 FerroSilicon";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ferrosilicon.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		2F4A6E382A6E3C3C00A7B5F1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = FerroSilicon;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2024 FerroSilicon";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ferrosilicon.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2F4A6E322A6E3C3C00A7B5F1 /* Build configuration list for PBXProject "FerroSilicon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F4A6E332A6E3C3C00A7B5F1 /* Debug */,
+				2F4A6E342A6E3C3C00A7B5F1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2F4A6E362A6E3C3C00A7B5F1 /* Build configuration list for PBXNativeTarget "FerroSilicon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F4A6E372A6E3C3C00A7B5F1 /* Debug */,
+				2F4A6E382A6E3C3C00A7B5F1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 2F4A6E312A6E3C3C00A7B5F1 /* Project object */;
+}
