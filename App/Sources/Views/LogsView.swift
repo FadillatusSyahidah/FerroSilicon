@@ -55,6 +55,10 @@ struct LogsView: View {
                 } label: {
                     Label("Open Log", systemImage: "doc.text.magnifyingglass")
                 }
+                if isRefreshing {
+                    ProgressView()
+                        .controlSize(.small)
+                }
             }
         }
     }

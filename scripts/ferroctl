@@ -127,10 +127,58 @@ stop_php() {
   bootout_agent "$(label_for_php "${version}")"
 }
 
+wait_for_port_release() {
+  local port="$1"
+  local description="${2:-port ${port}}"
+  local attempts=0
+  while nc -z 127.0.0.1 "${port}" >/dev/null 2>&1; do
+    if (( attempts >= 40 )); then
+      log_warn "${description} still busy after waiting"
+      break
+    fi
+    sleep 0.25
+    ((attempts++))
+  done
+  return 0
+}
+
 start_mariadb() { bootstrap_agent "${STACK_LAUNCHD_DOMAIN}.mariadb" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.mariadb.plist"; }
 stop_mariadb() { bootout_agent "${STACK_LAUNCHD_DOMAIN}.mariadb"; }
-start_nginx() { bootstrap_agent "${STACK_LAUNCHD_DOMAIN}.nginx" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist"; }
-stop_nginx() { bootout_agent "${STACK_LAUNCHD_DOMAIN}.nginx"; }
+cleanup_nginx_pid() {
+  local pidfile="${STACK_RUN_DIR}/nginx.pid"
+  [[ -f "${pidfile}" ]] || return 0
+  local pid
+  pid="$(cat "${pidfile}" 2>/dev/null || true)"
+  if [[ -n "${pid}" ]] && kill -0 "${pid}" >/dev/null 2>&1; then
+    return 0
+  fi
+  rm -f "${pidfile}"
+  return 0
+}
+
+stop_resident_nginx() {
+  local conf="${STACK_ETC_DIR}/nginx/nginx.conf"
+  if pgrep -f "${conf}" >/dev/null 2>&1; then
+    log_warn "Detected running nginx using ${conf}; terminating to free ports"
+    /opt/homebrew/bin/nginx -s stop -c "${conf}" >/dev/null 2>&1 || true
+    sleep 0.5
+    pkill -TERM -f "${conf}" >/dev/null 2>&1 || true
+    sleep 0.5
+  fi
+  cleanup_nginx_pid
+  wait_for_port_release "${STACK_HTTP_PORT}" "HTTP port ${STACK_HTTP_PORT}"
+  wait_for_port_release "${STACK_HTTPS_PORT}" "HTTPS port ${STACK_HTTPS_PORT}"
+  return 0
+}
+
+start_nginx() {
+  stop_resident_nginx
+  bootstrap_agent "${STACK_LAUNCHD_DOMAIN}.nginx" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist"
+}
+stop_nginx() {
+  bootout_agent "${STACK_LAUNCHD_DOMAIN}.nginx"
+  stop_resident_nginx
+}
 
 reload_nginx() {
   /opt/homebrew/bin/nginx -s reload -c "${STACK_ETC_DIR}/nginx/nginx.conf" >/dev/null 2>&1 || log_warn "nginx reload returned non-zero"

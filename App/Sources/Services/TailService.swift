@@ -15,12 +15,14 @@ final class TailService: ObservableObject {
     private let tailQueue = DispatchQueue(label: "dev.ferrosilicon.tail", qos: .utility)
     private var lineBuffer: [String] = []
     private var pendingLine: String = ""
+    private var shouldSkipHistoryNextRefresh = true
+    private var needsTailRestart = false
 
     init(config: EnvironmentConfig, activePHPVersion: String) {
         self.config = config
         self.selectedTarget = .nginxError
         self.activePHPVersion = activePHPVersion
-        Task { await refresh() }
+        Task { await refresh(includeHistory: false) }
     }
 
     func select(_ target: LogTarget) async {
@@ -33,9 +35,12 @@ final class TailService: ObservableObject {
         await refresh()
     }
 
-    func refresh() async {
+    func refresh(includeHistory: Bool = true) async {
         let url = config.logURL(for: selectedTarget, activePHPVersion: activePHPVersion)
-        await openTail(at: url)
+        let shouldIncludeHistory = includeHistory || !shouldSkipHistoryNextRefresh
+        await openTail(at: url, includeHistory: shouldIncludeHistory)
+        shouldSkipHistoryNextRefresh = false
+        needsTailRestart = false
     }
 
     func openCurrentLog() {
@@ -48,7 +53,21 @@ final class TailService: ObservableObject {
         }
     }
 
-    private func openTail(at url: URL) async {
+    func prepareForExit() {
+        stopTail()
+        shouldSkipHistoryNextRefresh = true
+        needsTailRestart = true
+        lineBuffer.removeAll()
+        pendingLine = ""
+        displayedText = ""
+    }
+
+    func ensureResumed() async {
+        guard needsTailRestart else { return }
+        await refresh(includeHistory: false)
+    }
+
+    private func openTail(at url: URL, includeHistory: Bool) async {
         stopTail()
 
         guard FileManager.default.fileExists(atPath: url.path) else {
@@ -62,8 +81,13 @@ final class TailService: ObservableObject {
             let descriptor = handle.fileDescriptor
             let localHandle = handle
 
-            let initialText = try loadInitialContent(using: handle)
-            applyInitial(text: initialText)
+            if includeHistory {
+                let initialText = try loadInitialContent(using: handle)
+                applyInitial(text: initialText)
+            } else {
+                try handle.seekToEnd()
+                applyInitial(text: "")
+            }
 
             let source = DispatchSource.makeFileSystemObjectSource(
                 fileDescriptor: descriptor,
@@ -144,7 +168,7 @@ final class TailService: ObservableObject {
 
     private func appendChunk(_ chunk: String) {
         guard !chunk.isEmpty else { return }
-        var combined = pendingLine + chunk
+        let combined = pendingLine + chunk
         var segments = combined.components(separatedBy: "\n")
 
         if combined.hasSuffix("\n") {

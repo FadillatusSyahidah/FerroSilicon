@@ -46,28 +46,9 @@ final class CLIService: ObservableObject {
             process.standardOutput = stdout
             process.standardError = stderr
 
-            var stdoutData = Data()
-            var stderrData = Data()
-
-            stdout.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if !chunk.isEmpty {
-                    stdoutData.append(chunk)
-                }
-            }
-
-            stderr.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if !chunk.isEmpty {
-                    stderrData.append(chunk)
-                }
-            }
-
             process.terminationHandler = { proc in
-                stdout.fileHandleForReading.readabilityHandler = nil
-                stderr.fileHandleForReading.readabilityHandler = nil
-                stdoutData.append(stdout.fileHandleForReading.readDataToEndOfFile())
-                stderrData.append(stderr.fileHandleForReading.readDataToEndOfFile())
+                let stdoutData = stdout.fileHandleForReading.readDataToEndOfFile()
+                let stderrData = stderr.fileHandleForReading.readDataToEndOfFile()
 
                 let output = String(data: stdoutData, encoding: .utf8) ?? ""
                 let errorOutput = String(data: stderrData, encoding: .utf8) ?? ""

@@ -32,7 +32,7 @@ final class LaunchdService: ObservableObject {
         statusTimer?.cancel()
     }
 
-    func refreshStatus() async {
+    func refreshStatus(manual: Bool = false) async {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -64,20 +64,29 @@ final class LaunchdService: ObservableObject {
 
             statuses = updated
             lastError = nil
+            if manual {
+                let formatter = DateFormatter()
+                formatter.timeStyle = .medium
+                formatter.dateStyle = .none
+                lastMessage = "Status refreshed at \(formatter.string(from: Date()))"
+            }
         } catch {
             lastError = error.localizedDescription
         }
     }
 
     func start(service: ServiceType) async {
+        setStatus(for: service, state: .running, detail: "Starting…")
         await runCommand(["start", service.rawValue], success: "Started \(service.displayName)")
     }
 
     func stop(service: ServiceType) async {
+        setStatus(for: service, state: .stopped, detail: "Stopping…")
         await runCommand(["stop", service.rawValue], success: "Stopped \(service.displayName)")
     }
 
     func restart(service: ServiceType) async {
+        setStatus(for: service, state: .restarting, detail: "Restarting…")
         await runCommand(["restart", service.rawValue], success: "Restarted \(service.displayName)")
     }
 
@@ -101,7 +110,8 @@ final class LaunchdService: ObservableObject {
 
     func openAdminer() {
         guard config.adminerEnabled else { return }
-        let urlString = "https://\(config.serverName):\(config.httpsPort)/\(config.adminerFilename)"
+        let sanitizedFilename = config.adminerFilename.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let urlString = "https://\(config.serverName):\(config.httpsPort)/adminer/\(sanitizedFilename)"
         if let url = URL(string: urlString) {
             NSWorkspace.shared.open(url)
         }
@@ -133,6 +143,7 @@ final class LaunchdService: ObservableObject {
             return true
         } catch {
             lastError = error.localizedDescription
+            await refreshStatus()
             return false
         }
     }
@@ -148,8 +159,7 @@ final class LaunchdService: ObservableObject {
         try await withCheckedThrowingContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            let uidValue = getuid()
-            process.arguments = ["list", "gui/\(uidValue)"]
+            process.arguments = ["list"]
             let domain = config.launchdDomain
 
             let stdout = Pipe()
@@ -210,8 +220,8 @@ final class LaunchdService: ObservableObject {
                 detail = "Not running • exit \(entry.status)"
             }
         } else {
-            state = .unknown
-            detail = "Label not found • \(label)"
+            state = .stopped
+            detail = "Not loaded • \(label)"
         }
 
         let finalDetail: String
@@ -234,6 +244,21 @@ final class LaunchdService: ObservableObject {
         case .nginx:
             return "\(config.launchdDomain).nginx"
         }
+    }
+
+    private func setStatus(for service: ServiceType, state: ServiceState, detail: String) {
+        let baseDetail: String
+        switch service {
+        case .php:
+            baseDetail = "Active PHP \(activePHPVersion) • \(detail)"
+        case .mariadb, .nginx:
+            baseDetail = detail
+        }
+        statuses[service] = ServiceStatus(service: service, state: state, label: baseDetail, timestamp: Date())
+    }
+
+    func pollStatus() async {
+        await refreshStatus(manual: true)
     }
 }
 

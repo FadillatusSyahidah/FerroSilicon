@@ -19,6 +19,7 @@ enum ServiceType: String, CaseIterable, Identifiable {
 enum ServiceState: String {
     case running
     case stopped
+    case restarting
     case unknown
 }
 
@@ -42,7 +43,7 @@ enum LogTarget: String, CaseIterable, Identifiable {
         switch self {
         case .nginxError: return "flame"
         case .nginxAccess: return "list.bullet.rectangle"
-        case .mariadb: return "database"
+        case .mariadb: return "internaldrive"
         case .php: return "chevron.left.forwardslash.chevron.right"
         }
     }
@@ -66,6 +67,10 @@ enum CommandExecutionError: Error, CustomStringConvertible {
             return message
         }
     }
+}
+
+extension CommandExecutionError: LocalizedError {
+    var errorDescription: String? { description }
 }
 
 struct EnvironmentConfig {

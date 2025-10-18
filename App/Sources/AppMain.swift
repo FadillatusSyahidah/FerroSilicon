@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct FerroSiliconApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var launchdService: LaunchdService
     @StateObject private var tailService: TailService
 
@@ -36,7 +37,7 @@ struct FerroSiliconApp: App {
                 MainContainerView(config: config)
                     .environmentObject(launchdService)
                     .environmentObject(tailService)
-                    .onChange(of: launchdService.activePHPVersion) { newValue in
+                    .onChange(of: launchdService.activePHPVersion) { _, newValue in
                         Task { await tailService.updateActivePHPVersion(newValue) }
                     }
             } else if let loadError {
@@ -52,6 +53,16 @@ struct FerroSiliconApp: App {
             } else {
                 ProgressView("Loading FerroSilicon…")
                     .frame(minWidth: 480, minHeight: 320)
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                Task { await tailService.ensureResumed() }
+            case .inactive, .background:
+                tailService.prepareForExit()
+            @unknown default:
+                break
             }
         }
     }

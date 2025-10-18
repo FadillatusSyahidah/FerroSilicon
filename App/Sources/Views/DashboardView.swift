@@ -53,6 +53,9 @@ struct DashboardView: View {
         let status = launchdService.statuses[service]
         let icon = iconName(for: service)
         let accent = color(for: status?.state)
+        let state = status?.state
+        let isRunning = state == .running
+        let isStopped = state == .stopped
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -74,7 +77,7 @@ struct DashboardView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
-                .disabled(isPerformingAction)
+                .disabled(isPerformingAction || isRunning)
 
                 Button {
                     perform { await launchdService.stop(service: service) }
@@ -82,7 +85,7 @@ struct DashboardView: View {
                     Label("Stop", systemImage: "pause.fill")
                 }
                 .buttonStyle(.bordered)
-                .disabled(isPerformingAction)
+                .disabled(isPerformingAction || isStopped)
 
                 Button {
                     perform { await launchdService.restart(service: service) }
@@ -90,7 +93,7 @@ struct DashboardView: View {
                     Label("Restart", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(.bordered)
-                .disabled(isPerformingAction)
+                .disabled(isPerformingAction || state == .restarting)
             }
         }
         .padding()
@@ -112,7 +115,7 @@ struct DashboardView: View {
 
             HStack(spacing: 16) {
                 Button {
-                    Task { await launchdService.refreshStatus() }
+                    Task { await launchdService.pollStatus() }
                 } label: {
                     Label("Poll Status", systemImage: "arrow.clockwise")
                 }
@@ -141,7 +144,7 @@ struct DashboardView: View {
         case .php:
             return "chevron.left.forwardslash.chevron.right"
         case .mariadb:
-            return "database"
+            return "internaldrive"
         case .nginx:
             return "network"
         }
@@ -152,7 +155,9 @@ struct DashboardView: View {
         case .running:
             return .green
         case .stopped:
-            return .orange
+            return .red
+        case .restarting:
+            return .yellow
         case .unknown, .none:
             return .gray
         }
@@ -168,7 +173,10 @@ struct DashboardView: View {
             color = .green
         case .stopped:
             text = "Stopped"
-            color = .orange
+            color = .red
+        case .restarting:
+            text = "Restarting"
+            color = .yellow
         default:
             text = "Unknown"
             color = .gray

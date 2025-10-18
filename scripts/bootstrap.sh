@@ -456,10 +456,33 @@ done
 launch_agent() {
   local label="$1"
   local plist_path="$2"
-  if launchctl print "gui/${UID}/${label}" >/dev/null 2>&1; then
-    launchctl bootout "gui/${UID}/${label}" || true
+  local target="gui/${UID}/${label}"
+  if launchctl print "${target}" >/dev/null 2>&1; then
+    launchctl bootout "${target}" || true
+    local attempts=0
+    while launchctl print "${target}" >/dev/null 2>&1; do
+      if (( attempts >= 20 )); then
+        echo -e "${YELLOW}[WARN]${RESET} ${label} still detaching from launchctl; continuing" >&2
+        break
+      fi
+      sleep 0.25
+      ((attempts++))
+    done
   fi
-  launchctl bootstrap "gui/${UID}" "${plist_path}"
+  local bootstrap_status=1
+  local bootstrap_attempts=0
+  while (( bootstrap_status != 0 && bootstrap_attempts < 3 )); do
+    if launchctl bootstrap "gui/${UID}" "${plist_path}"; then
+      bootstrap_status=0
+      break
+    fi
+    ((bootstrap_attempts++))
+    sleep 0.5
+  done
+  if (( bootstrap_status != 0 )); then
+    echo -e "${RED}[ERROR]${RESET} Failed to bootstrap ${label} from ${plist_path}" >&2
+    exit 1
+  fi
   launchctl enable "gui/${UID}/${label}"
 }
 

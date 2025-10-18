@@ -26,7 +26,7 @@ struct SettingsView: View {
         .task {
             phpSelection = launchdService.activePHPVersion
         }
-        .onChange(of: launchdService.activePHPVersion) { newValue in
+        .onChange(of: launchdService.activePHPVersion) { _, newValue in
             phpSelection = newValue
         }
         .sheet(isPresented: $showDiagnoseSheet) {
@@ -56,7 +56,7 @@ struct SettingsView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .onChange(of: phpSelection) { newValue in
+            .onChange(of: phpSelection) { _, newValue in
                 guard newValue != launchdService.activePHPVersion else { return }
                 Task {
                     await MainActor.run { isSwitchingPHP = true }
