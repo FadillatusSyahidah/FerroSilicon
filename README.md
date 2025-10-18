@@ -2,6 +2,16 @@
 
 FerroSilicon is a macOS-native LEMP stack crafted specifically for Apple Silicon developers. It provisions Nginx, dual PHP-FPM pools (8.2 & 8.3), MariaDB, mkcert-backed TLS, and a SwiftUI control center that wraps launchd agents under a single `.env` contract.
 
+## Overview
+
+- **What it is:** a self-contained local development environment tailored to ARM64 Macs. It relies on Homebrew formulas and per-user `launchd` agents instead of virtual machines or containers.
+- **Technology foundation:** classic LEMP components (Linux equivalent on macOS) orchestrated via bash scripts and templated configs rendered into `${STACK_HOME}`. mkcert handles TLS, and user-scoped LaunchAgents keep services isolated from system daemons.
+- **Interfaces provided:**
+  - `scripts/ferroctl` — a command-line orchestrator for automation and quick service control.
+  - `App/FerroSilicon.xcodeproj` — a SwiftUI desktop app that exposes the same controls with dashboards, log tails, and a guided vhost wizard.
+- **Primary use-case:** spin up repeatable PHP/MariaDB web projects with HTTPS locally, switch between PHP 8.2/8.3 on demand, and manage multiple virtual hosts without Docker or external dependencies.
+- **Output artifacts:** rendered configs, TLS assets, logs, sockets, and databases are stored beneath `${STACK_HOME}` (default `${HOME}/.ferrosilicon`) keeping the git working tree clean.
+
 ## Features
 
 - **Apple Silicon only**: tuned for arm64 macOS 14/15 with `/opt/homebrew`.
@@ -70,6 +80,41 @@ All commands honour `.env`.
 
 Additional helpers: `start|stop|restart [service]`, `vhost list`. Run with no arguments for usage.
 
+### Service Lifecycle (CLI Quick Reference)
+
+```sh
+# Start the entire stack (PHP → MariaDB → Nginx)
+./scripts/ferroctl start
+
+# Stop everything safely (PHP → MariaDB → Nginx)
+./scripts/ferroctl stop
+
+# Reload/restart all services after config changes
+./scripts/ferroctl restart
+
+# Operate on a single service (nginx | mariadb | php | php@8.2 | php@8.3)
+./scripts/ferroctl start nginx
+./scripts/ferroctl stop php@8.2
+```
+
+### PHP Version Switching
+
+```sh
+# Switch the active PHP-FPM pool, update env + socket symlink, and reload nginx
+./scripts/ferroctl switch-php 8.2
+./scripts/ferroctl switch-php 8.3
+```
+
+### Virtual Host Automation
+
+```sh
+# Generate mkcert certificates (if missing), create nginx config, enable site, reload nginx
+./scripts/ferroctl vhost add project.local.dev ~/Sites/project
+
+# Inspect the available vhost templates
+./scripts/ferroctl vhost list
+```
+
 ## SwiftUI Dashboard
 
 - Cards for PHP-FPM, MariaDB, Nginx (start/stop/restart).
@@ -77,6 +122,16 @@ Additional helpers: `start|stop|restart [service]`, `vhost list`. Run with no ar
 - Real-time log tail for Nginx, PHP-FPM, MariaDB with Finder integration.
 - Vhost wizard (validates `<domain>.local.dev`, generates mkcert certs, reloads Nginx).
 - Settings tab: displays resolved paths, ports, quick links (Adminer, webroot), and runs diagnostics.
+
+### SwiftUI App Walkthrough
+
+1. Open `App/FerroSilicon.xcodeproj` in Xcode (Apple Silicon target), run the **FerroSilicon** scheme.
+2. **Dashboard** tab: monitor service status badges, start/stop/restart each component.
+3. **Logs** tab: pick a log (nginx/php/mariadb), watch live tail, open the file in Finder.
+4. **Vhost Wizard** tab: enter a `*.local.dev` hostname, optionally choose a docroot folder, then create the vhost (internally calls `ferroctl vhost add`).
+5. **Settings** tab: switch PHP versions, open Adminer/webroot, run the diagnose script and review its output.
+
+The GUI and CLI share the same `.env`, so changes made through either surface stay in sync.
 
 ## Troubleshooting
 
