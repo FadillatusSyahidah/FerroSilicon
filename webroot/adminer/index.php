@@ -4,7 +4,9 @@ declare(strict_types=1);
 header('Content-Type: text/html; charset=utf-8');
 
 $httpsPort = getenv('STACK_HTTPS_PORT') ?: '8443';
-$dbSocket = getenv('STACK_DB_SOCKET') ?: ($_SERVER['HOME'] . '/.ferrosilicon/var/run/mariadb.sock');
+$homeDir = rtrim((string) ($_SERVER['HOME'] ?? getenv('HOME') ?? ''), '/');
+$defaultStack = $homeDir ? $homeDir . '/.ferrosilicon' : '~/.ferrosilicon';
+$dbSocket = getenv('STACK_DB_SOCKET') ?: ($defaultStack . '/var/run/mariadb.sock');
 $defaultUser = 'dev';
 $defaultPassword = 'dev';
 $defaultServer = '127.0.0.1';
@@ -56,6 +58,13 @@ $badge = static function (string $label, string $type = ''): string {
 $h = static function (?string $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES);
 };
+
+$nicePath = static function (string $path) use ($homeDir): string {
+    if ($homeDir && str_starts_with($path, $homeDir . '/')) {
+        return '~/' . ltrim(substr($path, strlen($homeDir) + 1), '/');
+    }
+    return $path;
+};
 ?>
 <!doctype html>
 <html lang="id">
@@ -86,7 +95,7 @@ $h = static function (?string $value): string {
         <div class="card">
             <h2>Status Socket</h2>
             <p><?= $badge($socketStatus === 'success' ? 'Available' : 'Check', $socketStatus) ?></p>
-            <p><code><?= $h($dbSocket) ?></code></p>
+            <p><code><?= $h($nicePath($dbSocket)) ?></code></p>
         </div>
         <div class="card">
             <h2>Uji Koneksi</h2>

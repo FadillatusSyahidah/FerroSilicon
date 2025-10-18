@@ -70,13 +70,21 @@ $h = static function (?string $value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES);
 };
 
-$stackHome = getenv('STACK_HOME') ?: $_SERVER['HOME'] . '/.ferrosilicon';
+$homeDir = rtrim((string) ($_SERVER['HOME'] ?? getenv('HOME') ?? ''), '/');
+$stackHome = getenv('STACK_HOME') ?: ($homeDir ? $homeDir . '/.ferrosilicon' : '~/.ferrosilicon');
 $httpPort = getenv('STACK_HTTP_PORT') ?: '8080';
 $httpsPort = getenv('STACK_HTTPS_PORT') ?: '8443';
 $dbSocket = getenv('STACK_DB_SOCKET') ?: ($stackHome . '/var/run/mariadb.sock');
 $defaultDomain = getenv('STACK_DEFAULT_DOMAIN') ?: 'local.dev';
 $helperUrl = sprintf('https://127.0.0.1:%s/adminer/', $httpsPort);
 $adminerUrl = sprintf('https://127.0.0.1:%s/adminer/adminer.php', $httpsPort);
+
+$nicePath = static function (string $path) use ($homeDir): string {
+    if ($homeDir && str_starts_with($path, $homeDir . '/')) {
+        return '~/' . ltrim(substr($path, strlen($homeDir) + 1), '/');
+    }
+    return $path;
+};
 
 $services = [
     [
@@ -156,19 +164,19 @@ $nextSteps = [
             <table class="table">
                 <tr>
                     <td>Stack Home</td>
-                    <td><code><?= $h($stackHome) ?></code></td>
+                    <td><code><?= $h($nicePath($stackHome)) ?></code></td>
                 </tr>
                 <tr>
                     <td>Webroot</td>
-                    <td><code><?= $h($stackHome) ?>/var/www</code></td>
+                    <td><code><?= $h($nicePath($stackHome . '/var/www')) ?></code></td>
                 </tr>
                 <tr>
                     <td>php.ini</td>
-                    <td><code><?= $h($loadedIni ?: 'N/A') ?></code></td>
+                    <td><code><?= $loadedIni ? $h($nicePath($loadedIni)) : 'N/A' ?></code></td>
                 </tr>
                 <tr>
                     <td>Socket MariaDB</td>
-                    <td><code><?= $h($dbSocket) ?></code></td>
+                    <td><code><?= $h($nicePath($dbSocket)) ?></code></td>
                 </tr>
             </table>
         </div>
