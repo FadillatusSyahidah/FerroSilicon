@@ -122,16 +122,35 @@ a:hover { color: var(--accent); }
   margin-top: 12px;
 }
 
+.table tr {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+}
+
 .table td {
-  padding: 10px 0;
+  padding: 2px 0;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
 }
 
 .table td:first-child {
-  width: 34%;
   font-weight: 600;
   color: #e2e8f0;
+}
+
+.table td:last-child {
+  font-family: 'JetBrains Mono', 'SFMono-Regular', monospace;
+  color: #b6c4ff;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.path {
+  word-break: break-word;
+  white-space: normal;
 }
 
 .badge {

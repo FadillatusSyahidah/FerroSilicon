@@ -65,6 +65,12 @@ $nicePath = static function (string $path) use ($homeDir): string {
     }
     return $path;
 };
+
+$formatPath = static function (string $path) use ($nicePath): string {
+    $pretty = $nicePath($path);
+    $escaped = htmlspecialchars($pretty, ENT_QUOTES);
+    return str_replace('/', '/&#8203;', $escaped);
+};
 ?>
 <!doctype html>
 <html lang="id">
@@ -95,7 +101,7 @@ $nicePath = static function (string $path) use ($homeDir): string {
         <div class="card">
             <h2>Status Socket</h2>
             <p><?= $badge($socketStatus === 'success' ? 'Available' : 'Check', $socketStatus) ?></p>
-            <p><code><?= $h($nicePath($dbSocket)) ?></code></p>
+            <p><code class="path"><?= $formatPath($dbSocket) ?></code></p>
         </div>
         <div class="card">
             <h2>Uji Koneksi</h2>

@@ -86,6 +86,12 @@ $nicePath = static function (string $path) use ($homeDir): string {
     return $path;
 };
 
+$formatPath = static function (string $path) use ($nicePath): string {
+    $pretty = $nicePath($path);
+    $escaped = htmlspecialchars($pretty, ENT_QUOTES);
+    return str_replace('/', '/&#8203;', $escaped);
+};
+
 $services = [
     [
         'title' => 'PHP Runtime',
@@ -164,19 +170,19 @@ $nextSteps = [
             <table class="table">
                 <tr>
                     <td>Stack Home</td>
-                    <td><code><?= $h($nicePath($stackHome)) ?></code></td>
+                    <td><code class="path"><?= $formatPath($stackHome) ?></code></td>
                 </tr>
                 <tr>
                     <td>Webroot</td>
-                    <td><code><?= $h($nicePath($stackHome . '/var/www')) ?></code></td>
+                    <td><code class="path"><?= $formatPath($stackHome . '/var/www') ?></code></td>
                 </tr>
                 <tr>
                     <td>php.ini</td>
-                    <td><code><?= $loadedIni ? $h($nicePath($loadedIni)) : 'N/A' ?></code></td>
+                    <td><code class="path"><?= $loadedIni ? $formatPath($loadedIni) : 'N/A' ?></code></td>
                 </tr>
                 <tr>
                     <td>Socket MariaDB</td>
-                    <td><code><?= $h($nicePath($dbSocket)) ?></code></td>
+                    <td><code class="path"><?= $formatPath($dbSocket) ?></code></td>
                 </tr>
             </table>
         </div>
