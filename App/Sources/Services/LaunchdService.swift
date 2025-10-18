@@ -110,8 +110,8 @@ final class LaunchdService: ObservableObject {
 
     func openAdminer() {
         guard config.adminerEnabled else { return }
-        let sanitizedFilename = config.adminerFilename.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let urlString = "https://\(config.serverName):\(config.httpsPort)/adminer/\(sanitizedFilename)"
+        let host = "127.0.0.1"
+        let urlString = "https://\(host):\(config.httpsPort)/adminer/"
         if let url = URL(string: urlString) {
             NSWorkspace.shared.open(url)
         }
@@ -224,14 +224,20 @@ final class LaunchdService: ObservableObject {
             detail = "Not loaded • \(label)"
         }
 
-        let finalDetail: String
+        var finalState: ServiceState = state
+        var finalDetail: String
         if let additionalDetail {
             finalDetail = "\(additionalDetail) • \(detail)"
         } else {
             finalDetail = detail
         }
 
-        return ServiceStatus(service: service, state: state, label: finalDetail, timestamp: Date())
+        if finalState != .running, let fallback = detectManagedProcess(for: service) {
+            finalState = .running
+            finalDetail = "PID \(fallback) • \(label)"
+        }
+
+        return ServiceStatus(service: service, state: finalState, label: finalDetail, timestamp: Date())
     }
 
     private func buildLabel(for service: ServiceType, phpVersion: String? = nil) -> String {
@@ -259,6 +265,47 @@ final class LaunchdService: ObservableObject {
 
     func pollStatus() async {
         await refreshStatus(manual: true)
+    }
+    private func detectManagedProcess(for service: ServiceType) -> Int32? {
+        switch service {
+        case .nginx:
+            return pidFromFile(config.nginxPidFile)
+        case .mariadb:
+            return pidFromPgrep("mariadbd")
+        case .php:
+            return pidFromPgrep("php-fpm: master process")
+        }
+    }
+
+    private func pidFromFile(_ url: URL) -> Int32? {
+        guard let raw = try? String(contentsOf: url).trimmingCharacters(in: .whitespacesAndNewlines), let value = Int32(raw) else {
+            return nil
+        }
+        return kill(value, 0) == 0 ? value : nil
+    }
+
+    private func pidFromPgrep(_ pattern: String) -> Int32? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        process.arguments = ["-n", "-f", pattern]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        do {
+            try process.run()
+        } catch {
+            return nil
+        }
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            return nil
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard let text = String(data: data, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+              let value = Int32(text) else {
+            return nil
+        }
+        return kill(value, 0) == 0 ? value : nil
     }
 }
 

@@ -21,9 +21,9 @@ if (function_exists('opcache_get_status')) {
         $opcacheStatus['jit'] = !empty($status['jit']['enabled'] ?? false);
         $opcacheStatus['memory'] = isset($status['memory_usage']['used_memory'], $status['memory_usage']['free_memory'], $status['memory_usage']['buffer_size'])
             ? [
-                'used' => $status['memory_usage']['used_memory'],
-                'free' => $status['memory_usage']['free_memory'],
-                'buffer' => $status['memory_usage']['buffer_size'],
+                'used' => (int) ($status['memory_usage']['used_memory'] ?? 0),
+                'free' => (int) ($status['memory_usage']['free_memory'] ?? 0),
+                'buffer' => (int) ($status['memory_usage']['buffer_size'] ?? 0),
             ]
             : null;
     }
@@ -52,220 +52,161 @@ $formatBytes = static function (?int $bytes): ?string {
         return null;
     }
     $units = ['B', 'KB', 'MB', 'GB'];
-    $precision = 2;
-    $value = $bytes;
+    $value = (float) $bytes;
     $unitIndex = 0;
     while ($value >= 1024 && $unitIndex < count($units) - 1) {
         $value /= 1024;
         $unitIndex++;
     }
-    return round($value, $precision) . ' ' . $units[$unitIndex];
+    return number_format($value, 2) . ' ' . $units[$unitIndex];
 };
+
+$badge = static function (string $label, string $type = ''): string {
+    $class = trim('badge ' . $type);
+    return sprintf('<span class="%s">%s</span>', $class, htmlspecialchars($label, ENT_QUOTES));
+};
+
+$h = static function (?string $value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES);
+};
+
+$stackHome = getenv('STACK_HOME') ?: $_SERVER['HOME'] . '/.ferrosilicon';
+$httpPort = getenv('STACK_HTTP_PORT') ?: '8080';
+$httpsPort = getenv('STACK_HTTPS_PORT') ?: '8443';
+$dbSocket = getenv('STACK_DB_SOCKET') ?: ($stackHome . '/var/run/mariadb.sock');
+$defaultDomain = getenv('STACK_DEFAULT_DOMAIN') ?: 'local.dev';
+$helperUrl = sprintf('https://127.0.0.1:%s/adminer/', $httpsPort);
+$adminerUrl = sprintf('https://127.0.0.1:%s/adminer/adminer.php', $httpsPort);
+
+$services = [
+    [
+        'title' => 'PHP Runtime',
+        'status' => $badge('Online', 'success'),
+        'details' => sprintf('PHP %s • %s', $h($phpVersion), $h(strtoupper($sapi))),
+    ],
+    [
+        'title' => 'PDO MySQL',
+        'status' => $badge($pdoStatus['ok'] ? 'Connected' : 'Check', $pdoStatus['ok'] ? 'success' : 'warning'),
+        'details' => $h($pdoStatus['message']),
+    ],
+];
+
+if ($opcacheStatus['enabled']) {
+    $memory = $opcacheStatus['memory'];
+    $services[] = [
+        'title' => 'OPcache',
+        'status' => $badge('Enabled', 'success'),
+        'details' => $memory
+            ? sprintf('Used %s • Free %s • Buffer %s',
+                $formatBytes($memory['used'] ?? null) ?? '—',
+                $formatBytes($memory['free'] ?? null) ?? '—',
+                $formatBytes($memory['buffer'] ?? null) ?? '—'
+            )
+            : 'Ready',
+    ];
+} else {
+    $services[] = [
+        'title' => 'OPcache',
+        'status' => $badge('Disabled', 'warning'),
+        'details' => 'Aktifkan untuk performa optimal produksi.',
+    ];
+}
+
+$nextSteps = [
+    'Kelola basis data melalui Adminer atau tambah user via CLI.',
+    'Letakkan proyek di ' . $h($stackHome) . '/var/www/sites dan buat vhost melalui aplikasi.',
+    'Gunakan <code>./scripts/ferroctl status</code> untuk memantau layanan.',
+];
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>FerroSilicon</title>
-    <style>
-        :root {
-            color-scheme: dark;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: radial-gradient(circle at top, #223 0%, #0b1324 55%, #050913 100%);
-            color: #f8fafc;
-            margin: 0;
-        }
-        main {
-            max-width: 960px;
-            margin: 72px auto;
-            padding: 32px;
-            background: rgba(15, 23, 42, 0.85);
-            border-radius: 24px;
-            box-shadow: 0 32px 80px rgba(15, 23, 42, 0.65);
-        }
-        h1 {
-            font-size: 2.8rem;
-            margin-bottom: 0.75rem;
-        }
-        section {
-            margin-top: 32px;
-        }
-        h2 {
-            font-size: 1.6rem;
-            margin-bottom: 0.75rem;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: rgba(12, 20, 35, 0.6);
-            border-radius: 12px;
-            overflow: hidden;
-        }
-        th, td {
-            padding: 14px 18px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-        }
-        th {
-            text-align: left;
-            font-weight: 600;
-            color: #e2e8f0;
-        }
-        td {
-            color: #cbd5f5;
-        }
-        tr:last-child td {
-            border-bottom: none;
-        }
-        .tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 12px;
-            border-radius: 999px;
-            background: rgba(59, 130, 246, 0.16);
-            color: #bfdbfe;
-            font-size: 0.85rem;
-        }
-        .tag.ok {
-            background: rgba(16, 185, 129, 0.16);
-            color: #bbf7d0;
-        }
-        .tag.err {
-            background: rgba(248, 113, 113, 0.24);
-            color: #fecaca;
-        }
-        code {
-            background: rgba(30, 41, 59, 0.9);
-            padding: 2px 6px;
-            border-radius: 6px;
-            font-family: ui-monospace, SFMono-Regular, SFMono, Menlo, Consolas, monospace;
-        }
-        .instructions {
-            display: grid;
-            gap: 12px;
-            margin-top: 16px;
-        }
-        .instructions pre {
-            background: rgba(15, 23, 42, 0.85);
-            border-radius: 14px;
-            padding: 16px;
-            overflow-x: auto;
-        }
-        footer {
-            margin-top: 40px;
-            font-size: 0.9rem;
-            color: rgba(226, 232, 240, 0.75);
-        }
-    </style>
+    <title>FerroSilicon Stack</title>
+    <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-<main>
-    <header>
-        <h1>FerroSilicon Stack Ready</h1>
-        <p>Local Apple Silicon runtime orchestrated by launchd, Homebrew, and mkcert.</p>
-        <p>Serving from <code><?= htmlspecialchars(getcwd(), ENT_QUOTES) ?></code></p>
-    </header>
+<nav class="navbar">
+    <div class="brand">
+        <div class="logo">FS</div>
+        <span>FerroSilicon</span>
+    </div>
+    <div class="nav-actions">
+        <a class="btn secondary" href="https://github.com/masferro" target="_blank" rel="noopener">Dokumentasi</a>
+        <a class="btn" href="<?= $helperUrl ?>" target="_blank" rel="noopener">Buka Adminer</a>
+    </div>
+</nav>
 
-    <section>
-        <h2>PHP Overview</h2>
-        <table>
-            <tr>
-                <th>Version</th>
-                <td><?= htmlspecialchars($phpVersion, ENT_QUOTES) ?></td>
-            </tr>
-            <tr>
-                <th>SAPI</th>
-                <td><?= htmlspecialchars($sapi, ENT_QUOTES) ?></td>
-            </tr>
-            <tr>
-                <th>Loaded php.ini</th>
-                <td><?= $loadedIni ? htmlspecialchars($loadedIni, ENT_QUOTES) : '<em>Not found</em>' ?></td>
-            </tr>
-            <tr>
-                <th>Additional .ini files</th>
-                <td><?= $additionalIni ? htmlspecialchars($additionalIni, ENT_QUOTES) : '<em>None detected</em>' ?></td>
-            </tr>
-        </table>
-    </section>
+<section class="hero">
+    <h1>Seluruh stack lokal Anda dalam satu halaman.</h1>
+    <p>Gunakan ringkasan di bawah untuk memastikan Nginx, PHP-FPM, dan MariaDB siap sebelum melanjutkan ke proyek Anda. Kapan pun butuh database explorer, klik tombol Adminer.</p>
+</section>
 
-    <section>
-        <h2>OPcache</h2>
-        <table>
-            <tr>
-                <th>Status</th>
-                <td>
-                    <span class="tag <?= $opcacheStatus['enabled'] ? 'ok' : 'err' ?>">
-                        <?= $opcacheStatus['enabled'] ? 'Enabled' : 'Disabled' ?>
-                    </span>
-                </td>
-            </tr>
-            <tr>
-                <th>JIT</th>
-                <td><?= $opcacheStatus['jit'] ? 'Enabled' : 'Disabled' ?></td>
-            </tr>
-            <tr>
-                <th>Memory</th>
-                <td>
-                    <?php if ($opcacheStatus['memory']): ?>
-                        Used <?= $formatBytes($opcacheStatus['memory']['used']) ?>
-                        • Free <?= $formatBytes($opcacheStatus['memory']['free']) ?>
-                        • Buffer <?= $formatBytes($opcacheStatus['memory']['buffer']) ?>
-                    <?php else: ?>
-                        <em>Not available</em>
-                    <?php endif; ?>
-                </td>
-            </tr>
-        </table>
-    </section>
-
-    <section>
-        <h2>PDO Connectivity (MariaDB)</h2>
-        <table>
-            <tr>
-                <th>DSN</th>
-                <td><code><?= htmlspecialchars($dsn, ENT_QUOTES) ?></code></td>
-            </tr>
-            <tr>
-                <th>Status</th>
-                <td>
-                    <span class="tag <?= $pdoStatus['ok'] ? 'ok' : 'err' ?>">
-                        <?= $pdoStatus['ok'] ? 'Connected' : 'Not Connected' ?>
-                    </span>
-                    <?= htmlspecialchars($pdoStatus['message'], ENT_QUOTES) ?>
-                </td>
-            </tr>
-        </table>
-        <div class="instructions">
-            <p><strong>Create the development account if missing:</strong></p>
-            <pre><code>CREATE USER 'dev'@'localhost' IDENTIFIED BY 'dev';
-GRANT ALL PRIVILEGES ON *.* TO 'dev'@'localhost' WITH GRANT OPTION;</code></pre>
-            <p>For security, avoid using the default root account without a password and never expose MariaDB beyond <code>127.0.0.1</code>.</p>
+<div class="main-grid">
+    <div class="cards">
+        <?php foreach ($services as $service): ?>
+            <div class="card">
+                <h2><?= $service['title'] ?></h2>
+                <p><?= $service['status'] ?></p>
+                <p><?= $service['details'] ?></p>
+            </div>
+        <?php endforeach; ?>
+        <div class="card">
+            <h2>Lokasi Penting</h2>
+            <table class="table">
+                <tr>
+                    <td>Stack Home</td>
+                    <td><code><?= $h($stackHome) ?></code></td>
+                </tr>
+                <tr>
+                    <td>Webroot</td>
+                    <td><code><?= $h($stackHome) ?>/var/www</code></td>
+                </tr>
+                <tr>
+                    <td>php.ini</td>
+                    <td><code><?= $h($loadedIni ?: 'N/A') ?></code></td>
+                </tr>
+                <tr>
+                    <td>Socket MariaDB</td>
+                    <td><code><?= $h($dbSocket) ?></code></td>
+                </tr>
+            </table>
         </div>
-    </section>
+    </div>
 
-    <section>
-        <h2>Quick Diagnostics</h2>
-        <table>
-            <tr>
-                <th>ferroctl</th>
-                <td><code>./scripts/ferroctl status</code></td>
-            </tr>
-            <tr>
-                <th>SwiftUI Dashboard</th>
-                <td>Open <code>App/FerroSilicon.xcodeproj</code> and run the <strong>FerroSilicon</strong> scheme.</td>
-            </tr>
-            <tr>
-                <th>Logs</th>
-                <td>Tail logs under <code>${STACK_HOME}/var/log</code> or use the SwiftUI app’s Logs tab.</td>
-            </tr>
+    <div class="card">
+        <h2>Akses Cepat</h2>
+        <div class="actions" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+            <a class="btn" href="<?= $helperUrl ?>" target="_blank" rel="noopener">Dashboard Adminer</a>
+            <a class="btn secondary" href="<?= $adminerUrl ?>" target="_blank" rel="noopener">Langsung ke Adminer</a>
+            <a class="btn secondary" href="https://<?= $h($defaultDomain) ?>:<?= $h($httpsPort) ?>" target="_blank" rel="noopener">Preview Situs</a>
+        </div>
+        <ul class="ticks">
+            <?php foreach ($nextSteps as $step): ?>
+                <li><?= $step ?></li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>Kredensial Dev</h2>
+        <table class="table">
+            <tr><td>Server</td><td><code>127.0.0.1</code> (atau <code>localhost</code>)</td></tr>
+            <tr><td>Username</td><td><code>dev</code></td></tr>
+            <tr><td>Password</td><td><code>dev</code></td></tr>
+            <tr><td>Database</td><td><em>Opsional</em> – pilih setelah login</td></tr>
         </table>
-    </section>
+        <p style="margin-top:16px;">Butuh membuat ulang user <code>dev</code>? Jalankan perintah berikut:</p>
+        <pre><code>CREATE USER 'dev'@'localhost' IDENTIFIED BY 'dev';
+CREATE USER 'dev'@'127.0.0.1' IDENTIFIED BY 'dev';
+GRANT ALL PRIVILEGES ON *.* TO 'dev'@'localhost' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON *.* TO 'dev'@'127.0.0.1' WITH GRANT OPTION;
+FLUSH PRIVILEGES;</code></pre>
+    </div>
+</div>
 
-    <footer>
-        PHP <?= htmlspecialchars($phpVersion, ENT_QUOTES) ?> • FerroSilicon stack served over Nginx, PHP-FPM, and MariaDB with mkcert TLS.
-    </footer>
-</main>
+<footer class="footer">
+    FerroSilicon • <?= date('Y') ?> • Dibangun untuk Apple Silicon developers
+</footer>
 </body>
 </html>

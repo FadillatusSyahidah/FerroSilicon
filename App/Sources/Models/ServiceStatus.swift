@@ -160,6 +160,10 @@ struct EnvironmentConfig {
         stateDir.appendingPathComponent("active_php_version")
     }
 
+    var nginxPidFile: URL {
+        runDir.appendingPathComponent("nginx.pid")
+    }
+
     func logURL(for target: LogTarget, activePHPVersion: String) -> URL {
         switch target {
         case .nginxError:
