@@ -30,6 +30,8 @@ if [[ ! -x "${BREW}" ]]; then
   exit 1
 fi
 
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/opt/homebrew/opt/php@8.3/bin:/opt/homebrew/opt/php@8.3/sbin:/opt/homebrew/opt/php@8.2/bin:/opt/homebrew/opt/php@8.2/sbin:/opt/homebrew/opt/mariadb/bin:${PATH}"
+
 ensure_command() {
   if ! command -v "$1" >/dev/null 2>&1; then
     log_error "Required command '$1' is not available."
@@ -91,40 +93,38 @@ for pkg in "${PACKAGES[@]}"; do
   fi
 done
 
-if ! command -v envsubst >/dev/null 2>&1 && [[ -x "/opt/homebrew/opt/gettext/bin/envsubst" ]]; then
-  export PATH="/opt/homebrew/opt/gettext/bin:${PATH}"
-fi
-ensure_command envsubst
 ensure_command rg
 ensure_command mkcert
+
+render_template() {
+  local src="$1"
+  local dest="$2"
+  mkdir -p "$(dirname "${dest}")"
+  perl -0pe 's/\$\{([A-Za-z0-9_]+)\}/
+    exists $ENV{$1} ? $ENV{$1} : die "Missing environment value for $1\n"
+  /ge' "${src}" > "${dest}"
+}
 
 log_info "Creating directory structure under ${STACK_HOME}"
 mkdir -p   "${STACK_ETC_DIR}/nginx"   "${STACK_SITES_AVAILABLE_DIR}"   "${STACK_SITES_ENABLED_DIR}"   "${STACK_ETC_DIR}/php/8.3/php-fpm.d"   "${STACK_ETC_DIR}/php/8.2/php-fpm.d"   "${STACK_ETC_DIR}/mariadb"   "${STACK_ETC_DIR}/mkcert"   "${STACK_TLS_DIR}"   "${STACK_LAUNCHD_DIR}"   "${STACK_VAR_DIR}/www"   "${STACK_WEBROOT_PUBLIC}"   "${STACK_ADMINER_DIR}"   "${STACK_VHOSTS_DIR}"   "${STACK_LOG_NGINX_DIR}"   "${STACK_LOG_PHPFPM_DIR}/8.2"   "${STACK_LOG_PHPFPM_DIR}/8.3"   "${STACK_LOG_MARIADB_DIR}"   "${STACK_RUN_DIR}"   "${STACK_DB_DATA_DIR}"   "${STACK_STATE_DIR}"   "${STACK_HOME}/bin"
 
-substitute() {
-  local src="$1"
-  local dest="$2"
-  mkdir -p "$(dirname "${dest}")"
-  envsubst < "${src}" > "${dest}"
-}
-
 log_info "Deploying configuration files"
-substitute "${PROJECT_ROOT}/config/nginx/nginx.conf" "${STACK_ETC_DIR}/nginx/nginx.conf"
-substitute "${PROJECT_ROOT}/config/nginx/fastcgi_params" "${STACK_ETC_DIR}/nginx/fastcgi_params"
+render_template "${PROJECT_ROOT}/config/nginx/nginx.conf" "${STACK_ETC_DIR}/nginx/nginx.conf"
+render_template "${PROJECT_ROOT}/config/nginx/fastcgi_params" "${STACK_ETC_DIR}/nginx/fastcgi_params"
 cp "${PROJECT_ROOT}/config/nginx/mime.types" "${STACK_ETC_DIR}/nginx/mime.types"
-substitute "${PROJECT_ROOT}/config/nginx/sites-available/default.conf" "${STACK_SITES_AVAILABLE_DIR}/default.conf"
+render_template "${PROJECT_ROOT}/config/nginx/sites-available/default.conf" "${STACK_SITES_AVAILABLE_DIR}/default.conf"
 cp "${PROJECT_ROOT}/config/nginx/sites-available/template.conf" "${STACK_SITES_AVAILABLE_DIR}/template.conf"
 
-substitute "${PROJECT_ROOT}/config/php/8.3/php.ini" "${STACK_ETC_DIR}/php/8.3/php.ini"
-substitute "${PROJECT_ROOT}/config/php/8.3/php-fpm.d/www.conf" "${STACK_ETC_DIR}/php/8.3/php-fpm.d/www.conf"
-substitute "${PROJECT_ROOT}/config/php/8.2/php.ini" "${STACK_ETC_DIR}/php/8.2/php.ini"
-substitute "${PROJECT_ROOT}/config/php/8.2/php-fpm.d/www.conf" "${STACK_ETC_DIR}/php/8.2/php-fpm.d/www.conf"
+render_template "${PROJECT_ROOT}/config/php/8.3/php.ini" "${STACK_ETC_DIR}/php/8.3/php.ini"
+render_template "${PROJECT_ROOT}/config/php/8.3/php-fpm.d/www.conf" "${STACK_ETC_DIR}/php/8.3/php-fpm.d/www.conf"
+render_template "${PROJECT_ROOT}/config/php/8.2/php.ini" "${STACK_ETC_DIR}/php/8.2/php.ini"
+render_template "${PROJECT_ROOT}/config/php/8.2/php-fpm.d/www.conf" "${STACK_ETC_DIR}/php/8.2/php-fpm.d/www.conf"
 
-substitute "${PROJECT_ROOT}/config/mariadb/my.cnf" "${STACK_ETC_DIR}/mariadb/my.cnf"
-substitute "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.nginx.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist"
-substitute "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.php82.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.php82.plist"
-substitute "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.php83.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.php83.plist"
-substitute "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.mariadb.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.mariadb.plist"
+render_template "${PROJECT_ROOT}/config/mariadb/my.cnf" "${STACK_ETC_DIR}/mariadb/my.cnf"
+render_template "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.nginx.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.nginx.plist"
+render_template "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.php82.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.php82.plist"
+render_template "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.php83.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.php83.plist"
+render_template "${PROJECT_ROOT}/config/launchd/user/dev.ferrosilicon.mariadb.plist" "${STACK_LAUNCHD_DIR}/${STACK_LAUNCHD_DOMAIN}.mariadb.plist"
 
 if rg '\${STACK_' "${STACK_ETC_DIR}" "${STACK_LAUNCHD_DIR}" >/dev/null 2>&1; then
   log_error "Detected unsubstituted STACK placeholders in stack configuration."
@@ -136,6 +136,25 @@ ln -sf "../sites-available/default.conf" "${STACK_SITES_ENABLED_DIR}/default.con
 
 log_info "Synchronising webroot"
 rsync -a "${PROJECT_ROOT}/webroot/" "${STACK_WEBROOT}/"
+
+if [[ ! -d "${STACK_DB_DATA_DIR}/mysql" ]]; then
+  log_info "Initializing MariaDB data directory"
+  if command -v mariadb-install-db >/dev/null 2>&1; then
+    mariadb-install-db \
+      --defaults-file="${STACK_ETC_DIR}/mariadb/my.cnf" \
+      --datadir="${STACK_DB_DATA_DIR}" \
+      --basedir="/opt/homebrew/opt/mariadb" \
+      >/dev/null
+  elif command -v mysql_install_db >/dev/null 2>&1; then
+    mysql_install_db \
+      --defaults-file="${STACK_ETC_DIR}/mariadb/my.cnf" \
+      --datadir="${STACK_DB_DATA_DIR}" \
+      --basedir="/opt/homebrew/opt/mariadb" \
+      >/dev/null
+  else
+    log_error "Neither mariadb-install-db nor mysql_install_db found in PATH."
+  fi
+fi
 
 INDEX_FILE="${STACK_WEBROOT_PUBLIC}/index.php"
 cat > "${INDEX_FILE}" <<'PHP'

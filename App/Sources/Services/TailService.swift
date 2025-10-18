@@ -23,10 +23,6 @@ final class TailService: ObservableObject {
         Task { await refresh() }
     }
 
-    deinit {
-        stopTail()
-    }
-
     func select(_ target: LogTarget) async {
         selectedTarget = target
         await refresh()

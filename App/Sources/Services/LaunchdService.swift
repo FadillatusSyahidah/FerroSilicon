@@ -186,7 +186,7 @@ final class LaunchdService: ObservableObject {
             .compactMap { line -> LaunchctlEntry? in
                 let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { return nil }
-                let parts = trimmed.split(whereSeparator: { $0.isWhitespace }, maxSplits: 2).map(String.init)
+                let parts = trimmed.split(maxSplits: 2, whereSeparator: { $0.isWhitespace }).map(String.init)
                 guard parts.count == 3, parts[0] != "PID" else { return nil }
 
                 let pid = Int(parts[0]).flatMap(Int32.init)

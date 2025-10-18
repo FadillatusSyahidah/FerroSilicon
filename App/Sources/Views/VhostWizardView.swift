@@ -60,7 +60,6 @@ struct VhostWizardView: View {
                 TextField("project\(domainSuffix)", text: $hostname)
                     .textFieldStyle(.roundedBorder)
                     .frame(minWidth: 320)
-                    .textInputAutocapitalization(.never)
             }
             GridRow {
                 Text("Document Root")

@@ -78,6 +78,7 @@
 				2F4A6E432A6E3C3C00A7B5F1 /* SettingsView.swift */,
 			);
 			name = Views;
+			path = Views;
 			sourceTree = "<group>";
 		};
 		2F4A6E3D2A6E3C3C00A7B5F1 /* Services */ = {
@@ -88,6 +89,7 @@
 				2F4A6E462A6E3C3C00A7B5F1 /* TailService.swift */,
 			);
 			name = Services;
+			path = Services;
 			sourceTree = "<group>";
 		};
 		2F4A6E3E2A6E3C3C00A7B5F1 /* Models */ = {
@@ -96,6 +98,7 @@
 				2F4A6E472A6E3C3C00A7B5F1 /* ServiceStatus.swift */,
 			);
 			name = Models;
+			path = Models;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -210,6 +213,7 @@
 		2F4A6E372A6E3C3C00A7B5F1 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
@@ -231,6 +235,8 @@
 				SDKROOT = macosx;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_COMPILATION_MODE = incremental;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1";
 			};
@@ -239,6 +245,7 @@
 		2F4A6E382A6E3C3C00A7B5F1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;

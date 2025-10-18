@@ -61,6 +61,13 @@ chmod +x scripts/*.sh
 
 > The bootstrap script installs Homebrew formulas (nginx, php@8.2, php@8.3, mariadb, mkcert, composer, imagemagick), renders configs, provisions TLS via `scripts/mkcert-setup.sh`, syncs the bundled webroot, and boots launchd agents in the safe order PHP → MariaDB → Nginx.
 
+Add the Homebrew PHP/MariaDB binary directories to your shell profile so helper scripts (diagnostics, CLI) can resolve `php-fpm` and `mariadb` without extra steps:
+
+```sh
+echo 'export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/opt/homebrew/opt/php@8.3/bin:/opt/homebrew/opt/php@8.3/sbin:/opt/homebrew/opt/php@8.2/bin:/opt/homebrew/opt/php@8.2/sbin:/opt/homebrew/opt/mariadb/bin:$PATH"' >> ~/.zshrc
+```
+Reload the shell (`source ~/.zshrc`) or restart Terminal afterwards.
+
 ## Access Points
 
 - HTTP: <http://localhost:8080>
@@ -139,6 +146,7 @@ The GUI and CLI share the same `.env`, so changes made through either surface st
 - **Permission errors**: fix with `sudo chown -R "$USER":staff ${STACK_HOME}` and verify script execute bits.
 - **TLS trust issues**: rerun `./scripts/mkcert-setup.sh` and restart browsers if mkcert changes root certs.
 - **MariaDB reset**: stop services (`./scripts/ferroctl stop`), remove `${STACK_HOME}/var/db`, rerun bootstrap.
+- **Privilege tables missing on MariaDB first boot**: initialise the datadir manually (only once) with `mariadb-install-db --defaults-file=${STACK_HOME}/etc/mariadb/my.cnf --datadir=${STACK_HOME}/var/db --basedir=/opt/homebrew/opt/mariadb` lalu jalankan `./scripts/ferroctl start`.
 - **Launchd not loading**: run `launchctl list | grep dev.ferrosilicon` and check logs under `${STACK_HOME}/var/log`.
 
 ## Uninstall
