@@ -14,12 +14,16 @@ $adminerFilename = getenv('STACK_ADMINER_FILENAME') ?: 'adminer.php';
 $adminerPath = sprintf('https://127.0.0.1:%s/adminer/%s', $httpsPort, rawurlencode($adminerFilename));
 $directAdminer = sprintf('https://127.0.0.1:%s/adminer/adminer.php', $httpsPort);
 
-$socketStatus = 'unknown';
+$socketStatus = 'warning';
+$socketMessage = 'Env STACK_DB_SOCKET belum diatur.';
+
 if ($dbSocket !== '') {
     if (file_exists($dbSocket) && is_readable($dbSocket)) {
         $socketStatus = 'success';
+        $socketMessage = 'Socket siap digunakan.';
     } else {
         $socketStatus = 'danger';
+        $socketMessage = 'Socket tidak dapat diakses. Pastikan layanan database aktif.';
     }
 }
 
@@ -40,8 +44,17 @@ if ($socketStatus === 'success') {
 } elseif ($dbSocket === '') {
     $connectionMessage = 'Env STACK_DB_SOCKET belum diatur.';
 } else {
-    $connectionMessage = sprintf('Socket %s tidak ditemukan. Pastikan MariaDB berjalan.', htmlspecialchars($dbSocket, ENT_QUOTES));
+    $connectionMessage = 'Tidak dapat menjangkau socket. Jalankan layanan MariaDB lalu coba lagi.';
 }
+
+$connectionHeadline = match ($connectionStatus) {
+    'success' => 'Siap Bekerja',
+    'danger' => 'Butuh Perhatian',
+    default => 'Perlu Pengecekan',
+};
+
+$socketBadgeLabel = $socketStatus === 'success' ? 'Tersedia' : 'Periksa';
+$connectionBadgeLabel = $connectionStatus === 'success' ? 'Terkoneksi' : 'Periksa';
 
 $createUserSql = <<<SQL
 CREATE USER 'dev'@'localhost' IDENTIFIED BY 'dev';
@@ -71,6 +84,34 @@ $formatPath = static function (string $path) use ($nicePath): string {
     $escaped = htmlspecialchars($pretty, ENT_QUOTES);
     return str_replace('/', '/&#8203;', $escaped);
 };
+
+$checklistItems = [
+    'Pastikan layanan stack berjalan: <code>./scripts/ferroctl status</code> harus menampilkan MariaDB aktif.',
+    'Masuk menggunakan kredensial default di bawah, lalu buat database atau user tambahan sesuai kebutuhan.',
+    'Aktifkan SSL verifikasi sendiri jika browser memberi peringatan pada domain lokal Anda.',
+    'Simpan skrip pemulihan user dev untuk berjaga jika kredensial berubah.',
+];
+
+$quickCommands = [
+    [
+        'label' => 'Masuk ke MariaDB via CLI',
+        'command' => sprintf('mariadb -u %s -p%s -S "%s"', $defaultUser, $defaultPassword, $dbSocket),
+    ],
+    [
+        'label' => 'Daftar database yang tersedia',
+        'command' => 'SHOW DATABASES;',
+    ],
+    [
+        'label' => 'Backup semua database dev',
+        'command' => sprintf('mariadb-dump -u %s -p%s -S "%s" --all-databases > ~/backup-dev.sql', $defaultUser, $defaultPassword, $dbSocket),
+    ],
+];
+
+$helperTips = [
+    'Gunakan menu <strong>Design</strong> di Adminer untuk memodifikasi struktur tabel secara visual.',
+    'Fitur <strong>History</strong> menyimpan query favorit Anda, cocok untuk operasi berulang.',
+    'Kolom <strong>Display</strong> pada Adminer memudahkan preview data utama saat browsing tabel.',
+];
 ?>
 <!doctype html>
 <html lang="id">
@@ -91,56 +132,163 @@ $formatPath = static function (string $path) use ($nicePath): string {
     </div>
 </nav>
 
-<section class="hero">
-    <h1>Kelola MariaDB Anda dengan Adminer.</h1>
-    <p>Gunakan ringkasan ini untuk memastikan koneksi siap sebelum membuka Adminer. Kami juga sertakan kredensial default serta skrip untuk membuat ulang user pengembangan.</p>
-</section>
-
-<div class="main-grid">
-    <div class="cards">
-        <div class="card">
-            <h2>Status Socket</h2>
-            <p><?= $badge($socketStatus === 'success' ? 'Available' : 'Check', $socketStatus) ?></p>
-            <p><code class="path"><?= $formatPath($dbSocket) ?></code></p>
-        </div>
-        <div class="card">
-            <h2>Uji Koneksi</h2>
-            <p><?= $badge($connectionStatus === 'success' ? 'Connected' : 'Check', $connectionStatus) ?></p>
-            <p><?= $h($connectionMessage) ?></p>
-        </div>
-        <div class="card">
-            <h2>Kredensial Default</h2>
-            <table class="table">
-                <tr><td>Server</td><td><code><?= $defaultServer ?></code></td></tr>
-                <tr><td>Username</td><td><code><?= $defaultUser ?></code></td></tr>
-                <tr><td>Password</td><td><code><?= $defaultPassword ?></code></td></tr>
-                <tr><td>Socket</td><td><code><?= $h($dbSocket) ?></code></td></tr>
-            </table>
-        </div>
-    </div>
-
-    <div class="card">
-        <h2>Langkah Selanjutnya</h2>
-        <div class="actions" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+<section class="hero hero-adminer">
+    <div class="hero-content">
+        <span class="eyebrow">Database Toolkit</span>
+        <h1>Kelola MariaDB senyaman panel XAMPP.</h1>
+        <p>Semua pemeriksaan penting, kredensial, dan panduan singkat kami satukan agar Anda bisa langsung fokus ke data. Tidak perlu lagi menebak-nebak status layanan sebelum membuka Adminer.</p>
+        <div class="hero-actions">
             <a class="btn" href="<?= $directAdminer ?>" target="_blank" rel="noopener">Masuk ke Adminer</a>
             <a class="btn secondary" href="<?= $adminerPath ?>" target="_blank" rel="noopener">Unduh Adminer</a>
         </div>
-        <ul class="ticks">
-            <li>Masuk dengan server <code>127.0.0.1</code>, user <code>dev</code>, password <code>dev</code>.</li>
-            <li>Jika koneksi gagal, jalankan skrip SQL di bawah atau periksa socket.</li>
-            <li>Buat database baru langsung dari Adminer atau CLI <code>mariadb</code>.</li>
-        </ul>
+        <div class="hero-meta">
+            <div class="meta-card">
+                <span class="meta-label">Status Socket</span>
+                <div class="meta-value"><?= $badge($socketBadgeLabel, $socketStatus) ?></div>
+                <code class="path meta-em"><?= $formatPath($dbSocket) ?></code>
+                <span class="meta-note"><?= $h($socketMessage) ?></span>
+            </div>
+            <div class="meta-card">
+                <span class="meta-label">Login Default</span>
+                <div class="meta-value"><code><?= $defaultUser ?></code> / <code><?= $defaultPassword ?></code></div>
+                <span class="meta-note">Server <?= $defaultServer ?> &bull; Socket siap pakai</span>
+            </div>
+            <div class="meta-card">
+                <span class="meta-label">Akses Via HTTPS</span>
+                <div class="meta-value"><code>https://127.0.0.1:<?= $httpsPort ?>/adminer/</code></div>
+                <span class="meta-note">Gunakan browser favorit, abaikan peringatan sertifikat lokal.</span>
+            </div>
+        </div>
     </div>
+    <div class="hero-visual" aria-hidden="true">
+        <div class="visual-glow"></div>
+        <div class="visual-card">
+            <span class="chip"><?= $badge($connectionBadgeLabel, $connectionStatus) ?></span>
+            <h3><?= $connectionHeadline ?></h3>
+            <p><?= $h($connectionMessage) ?></p>
+            <div class="visual-metrics">
+                <div class="metric">
+                    <span class="metric-label">User Aktif</span>
+                    <code><?= $defaultUser ?></code>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Socket</span>
+                    <code><?= $formatPath($dbSocket) ?></code>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 
-    <div class="card">
-        <h2>Skrip Pemulihan User Dev</h2>
-        <pre><code><?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?></code></pre>
-        <p>Jalankan perintah di atas dengan:</p>
-        <pre><code>sudo mariadb -u root -S ~/.ferrosilicon/var/run/mariadb.sock &lt;&lt;'SQL'
+<main class="layout-grid">
+    <section class="column primary">
+        <div class="card status-card">
+            <div class="card-header">
+                <span class="eyebrow">Monitoring</span>
+                <h2>Pemeriksaan Koneksi</h2>
+                <p>Pastikan semua indikator berikut hijau sebelum melanjutkan ke manajemen database.</p>
+            </div>
+            <div class="status-grid">
+                <div class="status-item">
+                    <div class="status-head">
+                        <span class="status-title">Socket MariaDB</span>
+                        <?= $badge($socketBadgeLabel, $socketStatus) ?>
+                    </div>
+                    <p><?= $h($socketMessage) ?></p>
+                    <code class="path"><?= $formatPath($dbSocket) ?></code>
+                </div>
+                <div class="status-item">
+                    <div class="status-head">
+                        <span class="status-title">Uji Koneksi</span>
+                        <?= $badge($connectionBadgeLabel, $connectionStatus) ?>
+                    </div>
+                    <p><?= $h($connectionMessage) ?></p>
+                    <p class="status-hint">Uji ulang setelah restart layanan atau perubahan kredensial.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card credentials-card">
+            <div class="card-header">
+                <span class="eyebrow">Dasar</span>
+                <h2>Kredensial & Rute</h2>
+            </div>
+            <div class="data-grid">
+                <div class="data-item">
+                    <span class="data-label">Server</span>
+                    <code><?= $defaultServer ?></code>
+                </div>
+                <div class="data-item">
+                    <span class="data-label">Username</span>
+                    <code><?= $defaultUser ?></code>
+                </div>
+                <div class="data-item">
+                    <span class="data-label">Password</span>
+                    <code><?= $defaultPassword ?></code>
+                </div>
+                <div class="data-item">
+                    <span class="data-label">Socket</span>
+                    <code><?= $formatPath($dbSocket) ?></code>
+                </div>
+            </div>
+        </div>
+
+        <div class="card command-card">
+            <div class="card-header">
+                <span class="eyebrow">Shortcut</span>
+                <h2>Perintah Cepat</h2>
+                <p>Gunakan kumpulan perintah ini untuk pekerjaan harian tanpa harus mengingat sintaks.</p>
+            </div>
+            <ul class="command-list">
+                <?php foreach ($quickCommands as $command): ?>
+                    <li>
+                        <span class="command-label"><?= $h($command['label']) ?></span>
+                        <code><?= $h($command['command']) ?></code>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    </section>
+
+    <section class="column secondary">
+        <div class="card steps-card">
+            <div class="card-header">
+                <span class="eyebrow">Checklist</span>
+                <h2>Panduan Singkat</h2>
+            </div>
+            <ol class="stepper">
+                <?php foreach ($checklistItems as $item): ?>
+                    <li><?= $item ?></li>
+                <?php endforeach; ?>
+            </ol>
+        </div>
+
+        <div class="card tips-card">
+            <div class="card-header">
+                <span class="eyebrow">Tips UX</span>
+                <h2>Maksimalkan Adminer</h2>
+            </div>
+            <ul class="tips-list">
+                <?php foreach ($helperTips as $tip): ?>
+                    <li><?= $tip ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+
+        <div class="card code-card">
+            <div class="card-header">
+                <span class="eyebrow">Recovery</span>
+                <h2>Skrip Pemulihan User Dev</h2>
+                <p>Tempelkan di terminal root bila kredensial dev/dev hilang.</p>
+            </div>
+            <pre><code><?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?></code></pre>
+            <p class="code-hint">Jalankan sekaligus menggunakan:</p>
+            <pre><code>sudo mariadb -u root -S ~/.ferrosilicon/var/run/mariadb.sock &lt;&lt;'SQL'
 <?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?>
 SQL</code></pre>
-    </div>
-</div>
+        </div>
+    </section>
+</main>
 
 <footer class="footer">
     FerroSilicon • <?= date('Y') ?> • Adminer helper dashboard
