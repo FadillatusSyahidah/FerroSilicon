@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+header('Expires: 0');
 
 $httpsPort = getenv('STACK_HTTPS_PORT') ?: '8443';
 $homeDir = rtrim((string) ($_SERVER['HOME'] ?? getenv('HOME') ?? ''), '/');
@@ -15,6 +18,7 @@ $defaultServer = '127.0.0.1';
 $adminerFilename = getenv('STACK_ADMINER_FILENAME') ?: 'adminer.php';
 $adminerPath = sprintf('https://127.0.0.1:%s/adminer/%s', $httpsPort, rawurlencode($adminerFilename));
 $directAdminer = sprintf('https://127.0.0.1:%s/adminer/adminer.php', $httpsPort);
+$stackDbPort = getenv('STACK_DB_PORT') ?: '3306';
 
 $socketStatus = 'warning';
 $socketMessage = 'Env STACK_DB_SOCKET belum diatur.';
@@ -152,21 +156,27 @@ $databaseSummary = $databaseCount > 0
 
 $heroActions = [
     [
+        'label' => 'Dashboard Stack',
+        'href' => '/',
+        'style' => 'secondary',
+    ],
+    [
         'label' => 'Buka Adminer',
         'href' => $directAdminer,
         'target' => '_blank',
-        'class' => 'btn-primary',
+        'style' => 'primary',
     ],
     [
         'label' => 'Unduh Adminer',
         'href' => $adminerPath,
         'target' => '_blank',
-        'class' => 'btn-secondary',
+        'style' => 'secondary',
     ],
     [
-        'label' => 'Ke Skrip Recovery',
-        'href' => '#recovery',
-        'class' => 'btn-secondary',
+        'label' => 'Dokumentasi',
+        'href' => 'https://github.com/masferro',
+        'target' => '_blank',
+        'style' => 'secondary',
     ],
 ];
 
@@ -201,142 +211,120 @@ $backupExampleName = date('Ymd') . '-project.sql';
     <meta charset="utf-8">
     <title>Adminer Helper</title>
     <link rel="stylesheet" href="/assets/style.css">
+    <link rel="stylesheet" href="/adminer/adminer.css">
 </head>
-<body>
-<header class="site-header">
-    <div class="container">
-        <div class="brand">
-            <div class="brand-badge">DB</div>
-            <span>Adminer Helper</span>
+<body class="adminer-classic">
+<header class="adminer-topbar">
+    <div class="topbar-inner">
+        <div class="adminer-brand">
+            <span class="adminer-brand-mark">DB</span>
+            <span>FerroSilicon Stack</span>
         </div>
     </div>
 </header>
 
-<main>
-    <section class="hero">
-        <div class="container">
-            <div class="hero-intro">
-                <h1>Pendamping Adminer untuk FerroSilicon.</h1>
-                <p>Pastikan MariaDB siap sebelum membuka Adminer. Panel ini menyorot status socket, kredensial default, dan skrip pemulihan yang sering dibutuhkan.</p>
-
-                <div class="hero-actions">
-                    <?php foreach ($heroActions as $action): ?>
-                        <a class="btn <?= $action['class'] ?>" href="<?= htmlspecialchars($action['href'], ENT_QUOTES) ?>" <?php if (!empty($action['target'])): ?>target="<?= htmlspecialchars($action['target'], ENT_QUOTES) ?>" rel="noopener"<?php endif; ?>><?= htmlspecialchars($action['label'], ENT_QUOTES) ?></a>
-                    <?php endforeach; ?>
-                </div>
-
-                <ul class="info-list">
-                    <li>Gunakan tindakan di atas untuk membuka Adminer atau mengunduh skrip terbaru.</li>
-                    <li>Jika kredensial berubah, lompat ke bagian pemulihan di bawah.</li>
-                </ul>
+<main class="adminer-main">
+    <section class="adminer-hero">
+        <div class="hero-text">
+            <h1>Pusat kendali Adminer FerroSilicon</h1>
+            <p>Gunakan halaman ini untuk memastikan koneksi MariaDB siap sebelum membuka Adminer. Kami rangkum status socket, kredensial default, serta skrip pemulihan favorit Anda.</p>
+            <div class="hero-actions">
+                <?php foreach ($heroActions as $action): ?>
+                    <a class="hero-btn <?= $action['style'] === 'primary' ? 'primary' : 'secondary' ?>" href="<?= htmlspecialchars($action['href'], ENT_QUOTES) ?>" <?php if (!empty($action['target'])): ?>target="<?= htmlspecialchars($action['target'], ENT_QUOTES) ?>" rel="noopener"<?php endif; ?>><?= htmlspecialchars($action['label'], ENT_QUOTES) ?></a>
+                <?php endforeach; ?>
             </div>
-
-            <aside class="summary">
-                <h2>Status Cepat</h2>
-                <ul class="summary-list">
-                    <?php foreach ($heroStats as $stat): ?>
-                        <li class="summary-item">
-                            <span class="summary-label"><?= htmlspecialchars($stat['label'], ENT_QUOTES) ?></span>
+        </div>
+        <aside class="hero-summary">
+            <h3>Status Cepat</h3>
+            <dl>
+                <?php foreach ($heroStats as $stat): ?>
+                    <div>
+                        <dt><?= htmlspecialchars($stat['label'], ENT_QUOTES) ?></dt>
+                        <dd>
                             <?php if (!empty($stat['code'])): ?>
-                                <span class="summary-value"><code class="path"><?= $stat['value'] ?></code></span>
+                                <code><?= $stat['value'] ?></code>
                             <?php else: ?>
-                                <span class="summary-value"><?= htmlspecialchars($stat['value'], ENT_QUOTES) ?></span>
+                                <?= htmlspecialchars($stat['value'], ENT_QUOTES) ?>
                             <?php endif; ?>
                             <?php if (!empty($stat['note'])): ?>
-                                <span class="summary-note"><?= htmlspecialchars($stat['note'], ENT_QUOTES) ?></span>
+                                <small><?= htmlspecialchars($stat['note'], ENT_QUOTES) ?></small>
                             <?php endif; ?>
-                        </li>
+                        </dd>
+                    </div>
+                <?php endforeach; ?>
+            </dl>
+        </aside>
+    </section>
+
+    <section class="adminer-section">
+        <h2>Lingkungan MariaDB</h2>
+        <div class="adminer-grid">
+            <article class="adminer-card">
+                <h3>Status Database</h3>
+                <p><?= htmlspecialchars($databaseSummary, ENT_QUOTES) ?></p>
+                <?php if (!empty($featuredDatabases)): ?>
+                    <ul>
+                        <?php foreach ($featuredDatabases as $dbName): ?>
+                            <li><code><?= $h($dbName) ?></code></li>
+                        <?php endforeach; ?>
+                        <?php if ($databaseCount > count($featuredDatabases)): ?>
+                            <li>+<?= $databaseCount - count($featuredDatabases) ?> database lain tercatat.</li>
+                        <?php endif; ?>
+                    </ul>
+                <?php else: ?>
+                    <ul>
+                        <li>Buat database baru melalui menu <strong>Create database</strong> di Adminer.</li>
+                        <li>Gunakan skrip CLI untuk otomatisasi jika diperlukan.</li>
+                    </ul>
+                <?php endif; ?>
+            </article>
+
+            <article class="adminer-card">
+                <h3>Kredensial Default</h3>
+                <table>
+                    <tr><td>Server</td><td><code><?= $defaultServer ?></code> / <code>localhost</code></td></tr>
+                    <tr><td>Port</td><td><code><?= htmlspecialchars($stackDbPort, ENT_QUOTES) ?></code></td></tr>
+                    <tr><td>Username</td><td><code><?= $defaultUser ?></code></td></tr>
+                    <tr><td>Password</td><td><code><?= $defaultPassword ?></code></td></tr>
+                    <tr><td>Socket</td><td><code class="path"><?= $formatPath($dbSocket) ?></code></td></tr>
+                </table>
+            </article>
+
+            <article class="adminer-card">
+                <h3>Pemeriksaan Singkat</h3>
+                <ul>
+                    <?php foreach ($checklistItems as $item): ?>
+                        <li><?= $item ?></li>
                     <?php endforeach; ?>
                 </ul>
-            </aside>
+            </article>
         </div>
     </section>
 
-    <section class="section">
-        <div class="container">
-            <h2>Database & Koneksi</h2>
-            <div class="panel-grid">
-                <div class="panel">
-                    <h3>Status Database</h3>
-                    <p><?= htmlspecialchars($databaseSummary, ENT_QUOTES) ?></p>
-                    <?php if (!empty($featuredDatabases)): ?>
-                        <ul class="list-plain">
-                            <?php foreach ($featuredDatabases as $dbName): ?>
-                                <li><code><?= $h($dbName) ?></code></li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <?php if ($databaseCount > count($featuredDatabases)): ?>
-                            <p>+<?= $databaseCount - count($featuredDatabases) ?> database lainnya tercatat.</p>
-                        <?php endif; ?>
-                    <?php else: ?>
-                        <ul class="list-plain">
-                            <li>Buat database baru melalui Adminer &gt; Create database.</li>
-                            <li>Pertimbangkan skrip dump otomatis untuk proyek besar.</li>
-                        </ul>
-                    <?php endif; ?>
-                </div>
-
-                <div class="panel">
-                    <h3>Detail MariaDB</h3>
-                    <table class="table">
-                        <tr><td>Server</td><td><code><?= $defaultServer ?></code></td></tr>
-                        <tr><td>Username</td><td><code><?= $defaultUser ?></code></td></tr>
-                        <tr><td>Password</td><td><code><?= $defaultPassword ?></code></td></tr>
-                        <tr><td>Socket</td><td><code class="path"><?= $formatPath($dbSocket) ?></code></td></tr>
-                        <tr><td>Versi</td><td><?= $databaseVersion ? $h($databaseVersion) : 'Belum terdeteksi' ?></td></tr>
-                    </table>
-                </div>
-
-                <div class="panel" id="quick-guides">
-                    <h3>Pemeriksaan Singkat</h3>
-                    <ul class="list-plain">
-                        <?php foreach ($checklistItems as $item): ?>
-                            <li><?= $item ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            </div>
+    <section class="adminer-section">
+        <h2>Perintah Cepat</h2>
+        <div class="adminer-grid">
+            <?php foreach ($quickCommands as $command): ?>
+                <article class="terminal-card">
+                    <header><?= $h($command['label']) ?></header>
+                    <pre><code><?= $h($command['command']) ?></code></pre>
+                </article>
+            <?php endforeach; ?>
         </div>
     </section>
 
-    <section class="section">
-        <div class="container">
-            <h2>Panduan & Skrip</h2>
-            <div class="panel-grid">
-                <div class="panel">
-                    <h3>Perintah Cepat</h3>
-                    <ul class="command-list">
-                        <?php foreach ($quickCommands as $command): ?>
-                            <li class="command-item">
-                                <strong><?= $h($command['label']) ?></strong>
-                                <code><?= $h($command['command']) ?></code>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-
-                <div class="panel" id="support">
-                    <h3>Tips Menggunakan Adminer</h3>
-                    <ul class="list-plain">
-                        <?php foreach ($helperTips as $tip): ?>
-                            <li><?= $tip ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-
-                <div class="panel" id="recovery">
-                    <h3>Skrip Pemulihan User dev</h3>
-                    <p>Tempelkan skrip berikut di terminal root jika kredensial <code>dev/dev</code> berubah.</p>
-                    <pre><code><?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?></code></pre>
-                    <p>Cadangkan hasil dump ke <code class="path"><?= $formatPath($backupFolder) ?></code>, misalnya <code><?= $h($backupExampleName) ?></code>.</p>
-                </div>
-            </div>
-        </div>
+    <section class="adminer-section" id="recovery">
+        <h2>Skrip Pemulihan User dev</h2>
+        <article class="terminal-card">
+            <header>Recovery Script</header>
+            <pre><code><?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?></code></pre>
+        </article>
+        <p class="note">Cadangkan hasil dump ke <code class="path"><?= $formatPath($backupFolder) ?></code>, misalnya <code><?= $h($backupExampleName) ?></code>.</p>
     </section>
 </main>
 
-<footer class="site-footer">
-    FerroSilicon • <?= date('Y') ?> • Adminer helper dashboard
+<footer class="adminer-footer">
+    FerroSilicon • <?= date('Y') ?> • Bantuan Adminer untuk tim pengembang lokal
 </footer>
 </body>
 </html>

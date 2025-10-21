@@ -127,9 +127,30 @@ if ($opcacheStatus['enabled']) {
 }
 
 $nextSteps = [
-    'Kelola basis data melalui Adminer atau tambah user via CLI.',
-    'Letakkan proyek di ' . $h($stackHome) . '/var/www/sites dan buat vhost melalui aplikasi.',
-    'Gunakan <code>./scripts/ferroctl status</code> untuk memantau layanan.',
+    'Jalankan <code>./scripts/ferroctl status</code> sebelum mulai mengerjakan proyek.',
+    'Letakkan situs di ' . $h($stackHome) . '/var/www/sites dan kelola virtual host via aplikasi.',
+    'Gunakan Adminer untuk membuat database atau user tambahan.',
+];
+
+$heroStats = [
+    [
+        'label' => 'HTTP Port',
+        'value' => $httpPort,
+    ],
+    [
+        'label' => 'HTTPS Port',
+        'value' => $httpsPort,
+    ],
+    [
+        'label' => 'Stack Home',
+        'value' => $formatPath($stackHome),
+        'code' => true,
+    ],
+    [
+        'label' => 'MariaDB Socket',
+        'value' => $formatPath($dbSocket),
+        'code' => true,
+    ],
 ];
 ?>
 <!doctype html>
@@ -140,87 +161,107 @@ $nextSteps = [
     <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-<nav class="navbar">
-    <div class="brand">
-        <div class="logo">FS</div>
-        <span>FerroSilicon</span>
+<header class="site-header">
+    <div class="container">
+        <div class="brand">
+            <div class="brand-badge">FS</div>
+            <span>FerroSilicon Stack</span>
+        </div>
     </div>
-    <div class="nav-actions">
-        <a class="btn secondary" href="https://github.com/masferro" target="_blank" rel="noopener">Dokumentasi</a>
-        <a class="btn" href="<?= $helperUrl ?>" target="_blank" rel="noopener">Buka Adminer</a>
-    </div>
-</nav>
+</header>
 
-<section class="hero">
-    <h1>Seluruh stack lokal Anda dalam satu halaman.</h1>
-    <p>Gunakan ringkasan di bawah untuk memastikan Nginx, PHP-FPM, dan MariaDB siap sebelum melanjutkan ke proyek Anda. Kapan pun butuh database explorer, klik tombol Adminer.</p>
-</section>
+<main>
+    <section class="hero">
+        <div class="container">
+            <div class="hero-intro">
+                <h1>Selamat datang di FerroSilicon.</h1>
+                <p>Stack lokal siap pakai berisi Nginx, PHP-FPM, dan MariaDB untuk Apple Silicon. Gunakan panel ini sebagai pintu utama untuk memeriksa status layanan, menemukan file penting, serta mengakses Adminer.</p>
 
-<div class="main-grid">
-    <div class="cards">
-        <?php foreach ($services as $service): ?>
-            <div class="card">
-                <h2><?= $service['title'] ?></h2>
-                <p><?= $service['status'] ?></p>
-                <p><?= $service['details'] ?></p>
+                <div class="hero-actions">
+                    <a class="btn btn-primary" href="<?= $helperUrl ?>" target="_blank" rel="noopener">Adminer Helper</a>
+                    <a class="btn btn-secondary" href="<?= $adminerUrl ?>" target="_blank" rel="noopener">Buka Adminer</a>
+                    <a class="btn btn-secondary" href="https://<?= $h($defaultDomain) ?>:<?= $h($httpsPort) ?>" target="_blank" rel="noopener">Preview Situs</a>
+                    <a class="btn btn-secondary" href="https://github.com/masferro" target="_blank" rel="noopener">Dokumentasi</a>
+                </div>
+
+                <ul class="info-list">
+                    <li>Gunakan tombol di atas untuk memeriksa database atau mengelola stack.</li>
+                    <li>FAQ dan panduan konfigurasi tersedia di repositori GitHub Ferro.</li>
+                </ul>
             </div>
-        <?php endforeach; ?>
-        <div class="card">
-            <h2>Lokasi Penting</h2>
-            <table class="table">
-                <tr>
-                    <td>Stack Home</td>
-                    <td><code class="path"><?= $formatPath($stackHome) ?></code></td>
-                </tr>
-                <tr>
-                    <td>Webroot</td>
-                    <td><code class="path"><?= $formatPath($stackHome . '/var/www') ?></code></td>
-                </tr>
-                <tr>
-                    <td>php.ini</td>
-                    <td><code class="path"><?= $loadedIni ? $formatPath($loadedIni) : 'N/A' ?></code></td>
-                </tr>
-                <tr>
-                    <td>Socket MariaDB</td>
-                    <td><code class="path"><?= $formatPath($dbSocket) ?></code></td>
-                </tr>
-            </table>
-        </div>
-    </div>
 
-    <div class="card">
-        <h2>Akses Cepat</h2>
-        <div class="actions" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-            <a class="btn" href="<?= $helperUrl ?>" target="_blank" rel="noopener">Dashboard Adminer</a>
-            <a class="btn secondary" href="<?= $adminerUrl ?>" target="_blank" rel="noopener">Langsung ke Adminer</a>
-            <a class="btn secondary" href="https://<?= $h($defaultDomain) ?>:<?= $h($httpsPort) ?>" target="_blank" rel="noopener">Preview Situs</a>
+            <aside class="summary">
+                <h2>Ringkasan Stack</h2>
+                <ul class="summary-list">
+                    <?php foreach ($heroStats as $stat): ?>
+                        <li class="summary-item">
+                            <span class="summary-label"><?= htmlspecialchars($stat['label'], ENT_QUOTES) ?></span>
+                            <?php if (!empty($stat['code'])): ?>
+                                <span class="summary-value"><code class="path"><?= $stat['value'] ?></code></span>
+                            <?php else: ?>
+                                <span class="summary-value"><?= htmlspecialchars($stat['value'], ENT_QUOTES) ?></span>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </aside>
         </div>
-        <ul class="ticks">
-            <?php foreach ($nextSteps as $step): ?>
-                <li><?= $step ?></li>
-            <?php endforeach; ?>
-        </ul>
-    </div>
+    </section>
 
-    <div class="card">
-        <h2>Kredensial Dev</h2>
-        <table class="table">
-            <tr><td>Server</td><td><code>127.0.0.1</code> (atau <code>localhost</code>)</td></tr>
-            <tr><td>Username</td><td><code>dev</code></td></tr>
-            <tr><td>Password</td><td><code>dev</code></td></tr>
-            <tr><td>Database</td><td><em>Opsional</em> – pilih setelah login</td></tr>
-        </table>
-        <p style="margin-top:16px;">Butuh membuat ulang user <code>dev</code>? Jalankan perintah berikut:</p>
-        <pre><code>CREATE USER 'dev'@'localhost' IDENTIFIED BY 'dev';
+    <section class="section">
+        <div class="container">
+            <h2>Ringkasan Stack</h2>
+            <div class="panel-grid">
+                <div class="panel">
+                    <h3>Layanan Utama</h3>
+                    <ul class="info-list">
+                        <?php foreach ($services as $service): ?>
+                            <li><strong><?= htmlspecialchars($service['title'], ENT_QUOTES) ?></strong> — <?= strip_tags($service['details'], '<code>') ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="panel">
+                    <h3>Direktori & Konfigurasi</h3>
+                    <table class="table">
+                        <tr><td>Stack Home</td><td><code class="path"><?= $formatPath($stackHome) ?></code></td></tr>
+                        <tr><td>Webroot</td><td><code class="path"><?= $formatPath($stackHome . '/var/www') ?></code></td></tr>
+                        <tr><td>php.ini</td><td><code class="path"><?= $loadedIni ? $formatPath($loadedIni) : 'N/A' ?></code></td></tr>
+                        <tr><td>Socket MariaDB</td><td><code class="path"><?= $formatPath($dbSocket) ?></code></td></tr>
+                    </table>
+                </div>
+
+                <div class="panel">
+                    <h3>Kredensial Dev</h3>
+                    <table class="table">
+                        <tr><td>Server</td><td><code>127.0.0.1</code> / <code>localhost</code></td></tr>
+                        <tr><td>Port</td><td><code><?= htmlspecialchars($stackDbPort, ENT_QUOTES) ?></code></td></tr>
+                        <tr><td>Username</td><td><code>dev</code></td></tr>
+                        <tr><td>Password</td><td><code>dev</code></td></tr>
+                    </table>
+                    <p>Jika perlu membuat ulang user <code>dev</code>, jalankan skrip berikut di terminal:</p>
+                    <pre><code>CREATE USER 'dev'@'localhost' IDENTIFIED BY 'dev';
 CREATE USER 'dev'@'127.0.0.1' IDENTIFIED BY 'dev';
 GRANT ALL PRIVILEGES ON *.* TO 'dev'@'localhost' WITH GRANT OPTION;
 GRANT ALL PRIVILEGES ON *.* TO 'dev'@'127.0.0.1' WITH GRANT OPTION;
 FLUSH PRIVILEGES;</code></pre>
-    </div>
-</div>
+                </div>
 
-<footer class="footer">
-    FerroSilicon • <?= date('Y') ?> • Dibangun untuk Apple Silicon developers
+                <div class="panel">
+                    <h3>Langkah Selanjutnya</h3>
+                    <ul class="list-plain">
+                        <?php foreach ($nextSteps as $step): ?>
+                            <li><?= $step ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    FerroSilicon • <?= date('Y') ?> • Lingkungan pengembangan untuk Apple Silicon
 </footer>
 </body>
 </html>

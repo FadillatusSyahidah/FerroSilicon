@@ -1,0 +1,123 @@
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #f5f2ea;
+  color: #232c3b;
+}
+
+a {
+  color: #1f4e79;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+#menu {
+  background: #1f4e79;
+  color: #ffffff;
+  border-bottom: 4px solid #f97316;
+}
+
+#menu a {
+  color: #e9f0fb;
+}
+
+#menu a:hover,
+#menu a:focus {
+  color: #ffffff;
+}
+
+#menu h1 a,
+#menu h1 a:hover {
+  color: #ffffff;
+}
+
+#content {
+  background: #ffffff;
+  border: 1px solid #d8dee9;
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(22, 59, 94, 0.08);
+  margin: 24px;
+  padding: 24px;
+}
+
+#breadcrumb a {
+  color: #1f4e79;
+}
+
+table {
+  border-color: #d8dee9;
+}
+
+th {
+  background: #edf2f8;
+  color: #232c3b;
+}
+
+td,
+th {
+  padding: 8px 10px;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #1f4e79;
+  box-shadow: 0 0 0 2px rgba(31, 78, 121, 0.12);
+  outline: none;
+}
+
+button,
+input[type="submit"],
+input[type="button"] {
+  background: #f97316;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover {
+  background: #ea580c;
+}
+
+fieldset {
+  border: 1px solid #d7dce5;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+legend {
+  font-weight: 600;
+  color: #232c3b;
+}
+
+.logout,
+.lang {
+  color: #dbe8f6;
+}
+
+.tabs a {
+  background: #e6ecf6;
+  color: #232c3b;
+  border-radius: 4px 4px 0 0;
+  padding: 6px 10px;
+}
+
+.tabs a.current {
+  background: #ffffff;
+  border: 1px solid #d8dee9;
+  border-bottom-color: #ffffff;
+}
