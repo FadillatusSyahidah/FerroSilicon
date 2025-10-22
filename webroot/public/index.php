@@ -117,8 +117,8 @@ $formatPath = static function (string $path) use ($nicePath): string {
 };
 
 $heroNotes = [
-    'Gunakan tombol di atas untuk memeriksa database atau mengelola stack.',
-    'FAQ dan panduan konfigurasi tersedia di repositori GitHub Ferro.',
+    'Gunakan tombol di atas untuk berpindah antara Adminer, preview situs, dan dokumentasi.',
+    'Cek status layanan terlebih dahulu agar lingkungan siap sebelum mulai coding.',
 ];
 
 $topbarLinks = [
@@ -183,11 +183,6 @@ $heroStats = [
         'code' => true,
     ],
     [
-        'label' => 'Webroot',
-        'value' => $formatPath($stackWebroot),
-        'code' => true,
-    ],
-    [
         'label' => 'MariaDB Socket',
         'value' => $dbSocket !== '' ? $formatPath($dbSocket) : 'Tidak tersedia',
         'code' => $dbSocket !== '',
@@ -202,23 +197,10 @@ $heroStats = [
     ],
 ];
 
-$services = [
-    [
-        'label' => 'PHP Runtime',
-        'status' => ['label' => 'Online', 'variant' => 'success'],
-        'description' => sprintf('PHP %s • %s', $phpVersion, strtoupper((string) $sapi)),
-    ],
-    [
-        'label' => 'PDO MySQL',
-        'status' => $pdoStatus['ok']
-            ? ['label' => 'Terkoneksi', 'variant' => 'success']
-            : ['label' => 'Periksa', 'variant' => 'danger'],
-        'description' => $pdoStatus['message'],
-    ],
-];
+$memory = $opcacheStatus['memory'];
+$memorySummary = null;
 
 if ($opcacheStatus['enabled']) {
-    $memory = $opcacheStatus['memory'];
     $memorySummary = $memory
         ? sprintf(
             'Used %s • Free %s • Buffer %s',
@@ -228,30 +210,26 @@ if ($opcacheStatus['enabled']) {
         )
         : 'Ready';
 
-    if ($opcacheStatus['jit']) {
-        $memorySummary .= ' • JIT aktif';
-    } else {
-        $memorySummary .= ' • JIT nonaktif';
-    }
-
-    $services[] = [
-        'label' => 'OPcache',
-        'status' => ['label' => 'Aktif', 'variant' => 'success'],
-        'description' => $memorySummary,
-    ];
-} else {
-    $services[] = [
-        'label' => 'OPcache',
-        'status' => ['label' => 'Nonaktif', 'variant' => 'warning'],
-        'description' => 'Aktifkan OPcache agar performa produksi lebih baik.',
-    ];
+    $memorySummary .= $opcacheStatus['jit'] ? ' • JIT aktif' : ' • JIT nonaktif';
 }
 
-$services[] = [
-    'label' => 'Socket MariaDB',
-    'status' => $statusBadge($socketStatus),
-    'description' => $socketMessage,
-    'path' => $dbSocket !== '' ? $formatPath($dbSocket) : null,
+$primaryServices = [
+    [
+        'label' => 'PHP Runtime',
+        'value' => sprintf('Online • PHP %s • %s', $phpVersion, strtoupper((string) $sapi)),
+    ],
+    [
+        'label' => 'PDO MySQL',
+        'value' => $pdoStatus['ok']
+            ? 'Terkoneksi dengan kredensial dev/dev.'
+            : sprintf('Periksa koneksi — %s', $pdoStatus['message']),
+    ],
+    [
+        'label' => 'OPcache',
+        'value' => $opcacheStatus['enabled']
+            ? sprintf('Aktif • %s', $memorySummary ?? 'Ready')
+            : 'Nonaktif — aktifkan untuk performa yang lebih baik.',
+    ],
 ];
 
 $stackConfiguration = [
@@ -271,9 +249,9 @@ $stackConfiguration = [
         'code' => true,
     ],
     [
-        'label' => 'Tambahan php.ini',
-        'value' => $additionalIni ? htmlspecialchars($additionalIni, ENT_QUOTES) : 'Tidak ada file tambahan',
-        'code' => (bool) $additionalIni,
+        'label' => 'Socket MariaDB',
+        'value' => $dbSocket !== '' ? $formatPath($dbSocket) : 'Tidak tersedia',
+        'code' => $dbSocket !== '',
     ],
 ];
 
@@ -286,12 +264,14 @@ FLUSH PRIVILEGES;
 SQL;
 
 $checklistItems = [
-    'Jalankan <code>./scripts/ferroctl status</code> sebelum mulai mengerjakan proyek.',
+    'Jalankan <code>./scripts/ferroctl status</code> untuk memastikan semua layanan aktif.',
     sprintf(
-        'Letakkan situs di <code class="fs-path">%s/sites</code> dan kelola virtual host via aplikasi.',
-        $formatPath($stackWebroot)
+        'Akses preview lokal di <code class="fs-path">%s</code> atau domain <code class="fs-path">%s</code>.',
+        htmlspecialchars($previewLocalUrl, ENT_QUOTES),
+        htmlspecialchars($previewHostUrl, ENT_QUOTES)
     ),
-    'Gunakan Adminer untuk membuat database atau user tambahan sesuai kebutuhan.',
+    'Gunakan Adminer Helper untuk memantau kredensial dan membuat database tambahan.',
+    'Aktifkan OPcache &amp; JIT bila diperlukan untuk simulasi performa produksi.',
 ];
 ?>
 <!doctype html>
@@ -379,27 +359,15 @@ $checklistItems = [
 
     <section class="fs-section">
         <div class="fs-container">
-            <h2>Status &amp; Konfigurasi</h2>
+            <h2>Ringkasan Stack</h2>
             <div class="fs-card-grid">
                 <article class="fs-card">
-                    <h3>Status Layanan</h3>
+                    <h3>Layanan Utama</h3>
                     <ul class="fs-service-list">
-                        <?php foreach ($services as $service): ?>
-                            <li class="fs-service-item">
-                                <div class="fs-service-header">
-                                    <strong><?= htmlspecialchars($service['label'], ENT_QUOTES) ?></strong>
-                                    <?php if (!empty($service['status'])): ?>
-                                        <span class="fs-status-badge <?= htmlspecialchars($service['status']['variant'], ENT_QUOTES) ?>">
-                                            <?= htmlspecialchars($service['status']['label'], ENT_QUOTES) ?>
-                                        </span>
-                                    <?php endif; ?>
-                                </div>
-                                <?php if (!empty($service['description'])): ?>
-                                    <p class="fs-service-description"><?= htmlspecialchars($service['description'], ENT_QUOTES) ?></p>
-                                <?php endif; ?>
-                                <?php if (!empty($service['path'])): ?>
-                                    <code class="fs-path"><?= $service['path'] ?></code>
-                                <?php endif; ?>
+                        <?php foreach ($primaryServices as $service): ?>
+                            <li>
+                                <strong><?= htmlspecialchars($service['label'], ENT_QUOTES) ?></strong>
+                                <span>— <?= htmlspecialchars($service['value'], ENT_QUOTES) ?></span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
