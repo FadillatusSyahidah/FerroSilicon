@@ -7,6 +7,7 @@ header('Pragma: no-cache');
 header('Expires: 0');
 
 $httpsPort = getenv('STACK_HTTPS_PORT') ?: '8443';
+$httpPort = getenv('STACK_HTTP_PORT') ?: '8080';
 $homeDir = rtrim((string) ($_SERVER['HOME'] ?? getenv('HOME') ?? ''), '/');
 $defaultStack = $homeDir ? $homeDir . '/.ferrosilicon' : '~/.ferrosilicon';
 $stackHomeEnv = rtrim((string) getenv('STACK_HOME'), '/');
@@ -16,20 +17,21 @@ $defaultUser = 'dev';
 $defaultPassword = 'dev';
 $defaultServer = '127.0.0.1';
 $adminerFilename = getenv('STACK_ADMINER_FILENAME') ?: 'adminer.php';
-$adminerPath = sprintf('https://127.0.0.1:%s/adminer/%s', $httpsPort, rawurlencode($adminerFilename));
-$directAdminer = sprintf('https://127.0.0.1:%s/adminer/adminer.php', $httpsPort);
+$stackWebroot = $stackHome . '/var/www';
+$phpIniPath = $stackHome . '/etc/php/8.2/php.ini';
+$directAdminer = sprintf('https://127.0.0.1:%s/adminer/%s', $httpsPort, rawurlencode($adminerFilename));
+$helperUrl = sprintf('https://127.0.0.1:%s/adminer/', $httpsPort);
+$previewUrl = sprintf('https://127.0.0.1:%s/', $httpsPort);
+$documentationUrl = 'https://github.com/GarisNOL/FerroSilicon';
 $stackDbPort = getenv('STACK_DB_PORT') ?: '3306';
 
 $socketStatus = 'warning';
-$socketMessage = 'Env STACK_DB_SOCKET belum diatur.';
 
 if ($dbSocket !== '') {
     if (file_exists($dbSocket) && is_readable($dbSocket)) {
         $socketStatus = 'success';
-        $socketMessage = 'Socket siap digunakan.';
     } else {
         $socketStatus = 'danger';
-        $socketMessage = 'Socket tidak dapat diakses. Pastikan layanan database aktif.';
     }
 }
 
@@ -53,14 +55,13 @@ if ($socketStatus === 'success') {
     $connectionMessage = 'Tidak dapat menjangkau socket. Jalankan layanan MariaDB lalu coba lagi.';
 }
 
-$connectionHeadline = match ($connectionStatus) {
-    'success' => 'Siap Bekerja',
-    'danger' => 'Butuh Perhatian',
-    default => 'Perlu Pengecekan',
+$statusBadge = static function (string $status): array {
+    return match ($status) {
+        'success' => ['label' => 'Tersedia', 'variant' => 'success'],
+        'danger' => ['label' => 'Periksa', 'variant' => 'danger'],
+        default => ['label' => 'Perlu Pengecekan', 'variant' => 'warning'],
+    };
 };
-
-$socketBadgeLabel = $socketStatus === 'success' ? 'Tersedia' : 'Periksa';
-$connectionBadgeLabel = $connectionStatus === 'success' ? 'Terkoneksi' : 'Periksa';
 
 $createUserSql = <<<SQL
 CREATE USER 'dev'@'localhost' IDENTIFIED BY 'dev';
@@ -69,14 +70,6 @@ GRANT ALL PRIVILEGES ON *.* TO 'dev'@'localhost' WITH GRANT OPTION;
 GRANT ALL PRIVILEGES ON *.* TO 'dev'@'127.0.0.1' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL;
-
-$badge = static function (string $label, string $type = ''): string {
-    return sprintf('<span class="badge %s">%s</span>', $type, htmlspecialchars($label, ENT_QUOTES));
-};
-
-$h = static function (?string $value): string {
-    return htmlspecialchars((string) $value, ENT_QUOTES);
-};
 
 $nicePath = static function (string $path) use ($homeDir): string {
     if ($homeDir && str_starts_with($path, $homeDir . '/')) {
@@ -91,90 +84,53 @@ $formatPath = static function (string $path) use ($nicePath): string {
     return str_replace('/', '/&#8203;', $escaped);
 };
 
-$checklistItems = [
-    'Pastikan layanan stack berjalan: <code>./scripts/ferroctl status</code> harus menampilkan MariaDB aktif.',
-    'Masuk menggunakan kredensial default di bawah, lalu buat database atau user tambahan sesuai kebutuhan.',
-    'Aktifkan SSL verifikasi sendiri jika browser memberi peringatan pada domain lokal Anda.',
-    'Simpan skrip pemulihan user dev untuk berjaga jika kredensial berubah.',
+$heroNotes = [
+    'Gunakan tombol di atas untuk memeriksa database atau mengelola stack.',
+    'FAQ dan panduan konfigurasi tersedia di repositori GitHub Ferro.',
 ];
 
-$quickCommands = [
+$topbarLinks = [
     [
-        'label' => 'Masuk ke MariaDB via CLI',
-        'command' => sprintf('mariadb -u %s -p%s -S "%s"', $defaultUser, $defaultPassword, $dbSocket),
+        'label' => 'Preview',
+        'href' => $previewUrl,
     ],
     [
-        'label' => 'Daftar database yang tersedia',
-        'command' => 'SHOW DATABASES;',
+        'label' => 'Adminer Helper',
+        'href' => $helperUrl,
     ],
     [
-        'label' => 'Backup semua database dev',
-        'command' => sprintf('mariadb-dump -u %s -p%s -S "%s" --all-databases > ~/backup-dev.sql', $defaultUser, $defaultPassword, $dbSocket),
+        'label' => 'Adminer',
+        'href' => $directAdminer,
+        'target' => '_blank',
+    ],
+    [
+        'label' => 'Dokumentasi',
+        'href' => $documentationUrl,
+        'target' => '_blank',
     ],
 ];
-
-$helperTips = [
-    'Gunakan menu <strong>Design</strong> di Adminer untuk memodifikasi struktur tabel secara visual.',
-    'Fitur <strong>History</strong> menyimpan query favorit Anda, cocok untuk operasi berulang.',
-    'Kolom <strong>Display</strong> pada Adminer memudahkan preview data utama saat browsing tabel.',
-];
-
-$systemDatabases = [
-    'information_schema',
-    'performance_schema',
-    'mysql',
-    'sys',
-];
-$databaseNames = [];
-$databaseVersion = null;
-
-if ($socketStatus === 'success' && $connectionStatus === 'success') {
-    mysqli_report(MYSQLI_REPORT_OFF);
-    $databaseLink = @mysqli_connect($defaultServer, $defaultUser, $defaultPassword, '', 0, $dbSocket);
-    if ($databaseLink instanceof mysqli) {
-        $databaseVersion = mysqli_get_server_info($databaseLink) ?: null;
-        $result = @mysqli_query($databaseLink, 'SHOW DATABASES');
-        if ($result instanceof mysqli_result) {
-            while ($row = mysqli_fetch_row($result)) {
-                $candidate = (string) ($row[0] ?? '');
-                if ($candidate !== '' && !in_array($candidate, $systemDatabases, true)) {
-                    $databaseNames[] = $candidate;
-                }
-            }
-            mysqli_free_result($result);
-        }
-        mysqli_close($databaseLink);
-    }
-}
-
-$databaseCount = count($databaseNames);
-$featuredDatabases = array_slice($databaseNames, 0, 6);
-
-$databaseSummary = $databaseCount > 0
-    ? sprintf('%d database kustom siap digunakan.', $databaseCount)
-    : 'Belum ada database kustom. Mulai dari Adminer atau CLI.';
 
 $heroActions = [
     [
-        'label' => 'Dashboard Stack',
-        'href' => '/',
-        'style' => 'secondary',
+        'label' => 'Adminer Helper',
+        'href' => $helperUrl,
+        'style' => 'primary',
     ],
     [
         'label' => 'Buka Adminer',
         'href' => $directAdminer,
         'target' => '_blank',
-        'style' => 'primary',
+        'style' => 'secondary',
     ],
     [
-        'label' => 'Unduh Adminer',
-        'href' => $adminerPath,
+        'label' => 'Preview Situs',
+        'href' => $previewUrl,
         'target' => '_blank',
         'style' => 'secondary',
     ],
     [
         'label' => 'Dokumentasi',
-        'href' => 'https://github.com/masferro',
+        'href' => $documentationUrl,
         'target' => '_blank',
         'style' => 'secondary',
     ],
@@ -182,149 +138,271 @@ $heroActions = [
 
 $heroStats = [
     [
-        'label' => 'Status Socket',
-        'value' => $formatPath($dbSocket),
+        'label' => 'HTTP Port',
+        'value' => $httpPort,
+    ],
+    [
+        'label' => 'HTTPS Port',
+        'value' => $httpsPort,
+    ],
+    [
+        'label' => 'Stack Home',
+        'value' => $formatPath($stackHome),
         'code' => true,
-        'note' => $socketMessage,
     ],
     [
-        'label' => 'Uji Koneksi',
-        'value' => $connectionHeadline,
-        'note' => $connectionMessage,
+        'label' => 'MariaDB Socket',
+        'value' => $dbSocket !== '' ? $formatPath($dbSocket) : 'Tidak tersedia',
+        'code' => $dbSocket !== '',
+        'status' => $statusBadge($socketStatus),
     ],
     [
-        'label' => 'Default Login',
-        'value' => sprintf('%s / %s', $defaultUser, $defaultPassword),
-    ],
-    [
-        'label' => 'Versi MariaDB',
-        'value' => $databaseVersion ? $databaseVersion : 'Belum terdeteksi',
+        'label' => 'Koneksi dev/dev',
+        'value' => $connectionMessage,
+        'status' => $statusBadge($connectionStatus),
     ],
 ];
 
-$backupFolder = $stackHome . '/var/backups';
-$backupExampleName = date('Ymd') . '-project.sql';
+$fpmModeLabel = stripos(PHP_SAPI, 'fpm') !== false ? 'FPM-FCGI' : strtoupper((string) PHP_SAPI);
+$pdoServiceValue = $connectionStatus === 'success'
+    ? 'Connected using PDO dengan kredensial dev/dev.'
+    : $connectionMessage;
+
+$opcacheActive = extension_loaded('Zend OPcache') && filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOL);
+
+$primaryServices = [
+    [
+        'label' => 'PHP Runtime',
+        'status' => ['label' => 'Online', 'variant' => 'success'],
+        'description' => sprintf('PHP %s • %s', PHP_VERSION, $fpmModeLabel),
+    ],
+    [
+        'label' => 'PDO MySQL',
+        'status' => match ($connectionStatus) {
+            'success' => ['label' => 'Terkoneksi', 'variant' => 'success'],
+            'danger' => ['label' => 'Periksa', 'variant' => 'danger'],
+            default => ['label' => 'Perlu Pengecekan', 'variant' => 'warning'],
+        },
+        'description' => $pdoServiceValue,
+    ],
+    [
+        'label' => 'OPcache',
+        'status' => $opcacheActive
+            ? ['label' => 'Aktif', 'variant' => 'success']
+            : ['label' => 'Nonaktif', 'variant' => 'warning'],
+        'description' => $opcacheActive
+            ? 'Ready'
+            : 'Aktifkan OPcache agar performa produksi lebih baik.',
+    ],
+];
+
+$adminerConfigTable = [
+    [
+        'label' => 'Stack Home',
+        'value' => $formatPath($stackHome),
+        'code' => true,
+    ],
+    [
+        'label' => 'Webroot',
+        'value' => $formatPath($stackWebroot),
+        'code' => true,
+    ],
+    [
+        'label' => 'php.ini',
+        'value' => $formatPath($phpIniPath),
+        'code' => true,
+    ],
+    [
+        'label' => 'Socket MariaDB',
+        'value' => $dbSocket !== '' ? $formatPath($dbSocket) : 'Tidak tersedia',
+        'code' => $dbSocket !== '',
+    ],
+];
+
+$checklistItems = [
+    'Jalankan <code>./scripts/ferroctl status</code> sebelum mulai mengerjakan proyek.',
+    sprintf(
+        'Letakkan situs di <code class="fs-path">%s/sites</code> dan kelola virtual host via aplikasi.',
+        $formatPath($stackWebroot)
+    ),
+    'Gunakan Adminer untuk membuat database atau user tambahan sesuai kebutuhan.',
+];
 ?>
 <!doctype html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Adminer Helper</title>
     <link rel="stylesheet" href="/assets/style.css">
     <link rel="stylesheet" href="/adminer/adminer.css">
 </head>
-<body class="adminer-classic">
-<header class="adminer-topbar">
-    <div class="topbar-inner">
-        <div class="adminer-brand">
-            <span class="adminer-brand-mark">DB</span>
-            <span>FerroSilicon Stack</span>
+<body class="fs-body">
+<header class="fs-topbar">
+    <div class="fs-container fs-topbar-inner">
+        <div class="fs-brand">
+            <span class="fs-brand-badge">FS</span>
+            <span class="fs-brand-label">FerroSilicon Stack</span>
         </div>
+        <?php if (!empty($topbarLinks)): ?>
+            <nav class="fs-topbar-nav">
+                <?php foreach ($topbarLinks as $link): ?>
+                    <a
+                        href="<?= htmlspecialchars($link['href'], ENT_QUOTES) ?>"
+                        <?php if (!empty($link['target'])): ?>
+                            target="<?= htmlspecialchars($link['target'], ENT_QUOTES) ?>" rel="noopener"
+                        <?php endif; ?>
+                    >
+                        <?= htmlspecialchars($link['label'], ENT_QUOTES) ?>
+                    </a>
+                <?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
     </div>
 </header>
 
-<main class="adminer-main">
-    <section class="adminer-hero">
-        <div class="hero-text">
-            <h1>Pusat kendali Adminer FerroSilicon</h1>
-            <p>Gunakan halaman ini untuk memastikan koneksi MariaDB siap sebelum membuka Adminer. Kami rangkum status socket, kredensial default, serta skrip pemulihan favorit Anda.</p>
-            <div class="hero-actions">
-                <?php foreach ($heroActions as $action): ?>
-                    <a class="hero-btn <?= $action['style'] === 'primary' ? 'primary' : 'secondary' ?>" href="<?= htmlspecialchars($action['href'], ENT_QUOTES) ?>" <?php if (!empty($action['target'])): ?>target="<?= htmlspecialchars($action['target'], ENT_QUOTES) ?>" rel="noopener"<?php endif; ?>><?= htmlspecialchars($action['label'], ENT_QUOTES) ?></a>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <aside class="hero-summary">
-            <h3>Status Cepat</h3>
-            <dl>
-                <?php foreach ($heroStats as $stat): ?>
-                    <div>
-                        <dt><?= htmlspecialchars($stat['label'], ENT_QUOTES) ?></dt>
-                        <dd>
-                            <?php if (!empty($stat['code'])): ?>
-                                <code><?= $stat['value'] ?></code>
-                            <?php else: ?>
-                                <?= htmlspecialchars($stat['value'], ENT_QUOTES) ?>
+<main class="fs-main">
+    <section class="fs-hero">
+        <div class="fs-container fs-hero-grid">
+            <div class="fs-hero-copy">
+                <h1>Selamat datang di FerroSilicon.</h1>
+                <p>Stack lokal siap pakai berisi Nginx, PHP-FPM, dan MariaDB untuk Apple Silicon. Gunakan panel ini sebagai pintu utama untuk memeriksa status layanan, menemukan file penting, serta mengakses Adminer.</p>
+                <div class="fs-hero-actions">
+                    <?php foreach ($heroActions as $action): ?>
+                        <a
+                            class="fs-button <?= $action['style'] === 'primary' ? 'fs-button--primary' : 'fs-button--secondary' ?>"
+                            href="<?= htmlspecialchars($action['href'], ENT_QUOTES) ?>"
+                            <?php if (!empty($action['target'])): ?>
+                                target="<?= htmlspecialchars($action['target'], ENT_QUOTES) ?>" rel="noopener"
                             <?php endif; ?>
-                            <?php if (!empty($stat['note'])): ?>
-                                <small><?= htmlspecialchars($stat['note'], ENT_QUOTES) ?></small>
-                            <?php endif; ?>
-                        </dd>
-                    </div>
-                <?php endforeach; ?>
-            </dl>
-        </aside>
-    </section>
-
-    <section class="adminer-section">
-        <h2>Lingkungan MariaDB</h2>
-        <div class="adminer-grid">
-            <article class="adminer-card">
-                <h3>Status Database</h3>
-                <p><?= htmlspecialchars($databaseSummary, ENT_QUOTES) ?></p>
-                <?php if (!empty($featuredDatabases)): ?>
-                    <ul>
-                        <?php foreach ($featuredDatabases as $dbName): ?>
-                            <li><code><?= $h($dbName) ?></code></li>
-                        <?php endforeach; ?>
-                        <?php if ($databaseCount > count($featuredDatabases)): ?>
-                            <li>+<?= $databaseCount - count($featuredDatabases) ?> database lain tercatat.</li>
-                        <?php endif; ?>
-                    </ul>
-                <?php else: ?>
-                    <ul>
-                        <li>Buat database baru melalui menu <strong>Create database</strong> di Adminer.</li>
-                        <li>Gunakan skrip CLI untuk otomatisasi jika diperlukan.</li>
-                    </ul>
-                <?php endif; ?>
-            </article>
-
-            <article class="adminer-card">
-                <h3>Kredensial Default</h3>
-                <table>
-                    <tr><td>Server</td><td><code><?= $defaultServer ?></code> / <code>localhost</code></td></tr>
-                    <tr><td>Port</td><td><code><?= htmlspecialchars($stackDbPort, ENT_QUOTES) ?></code></td></tr>
-                    <tr><td>Username</td><td><code><?= $defaultUser ?></code></td></tr>
-                    <tr><td>Password</td><td><code><?= $defaultPassword ?></code></td></tr>
-                    <tr><td>Socket</td><td><code class="path"><?= $formatPath($dbSocket) ?></code></td></tr>
-                </table>
-            </article>
-
-            <article class="adminer-card">
-                <h3>Pemeriksaan Singkat</h3>
-                <ul>
-                    <?php foreach ($checklistItems as $item): ?>
-                        <li><?= $item ?></li>
+                        >
+                            <?= htmlspecialchars($action['label'], ENT_QUOTES) ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+                <ul class="fs-hero-notes">
+                    <?php foreach ($heroNotes as $note): ?>
+                        <li><?= htmlspecialchars($note, ENT_QUOTES) ?></li>
                     <?php endforeach; ?>
                 </ul>
-            </article>
+            </div>
+            <aside class="fs-hero-panel">
+                <h3>Ringkasan Stack</h3>
+                <dl class="fs-metric-list">
+                    <?php foreach ($heroStats as $stat): ?>
+                        <div class="fs-metric">
+                            <dt><?= htmlspecialchars($stat['label'], ENT_QUOTES) ?></dt>
+                            <dd>
+                                <?php if (!empty($stat['code'])): ?>
+                                    <code class="fs-path"><?= $stat['value'] ?></code>
+                                <?php else: ?>
+                                    <?= is_string($stat['value']) ? htmlspecialchars($stat['value'], ENT_QUOTES) : htmlspecialchars((string) $stat['value'], ENT_QUOTES) ?>
+                                <?php endif; ?>
+                                <?php $status = $stat['status'] ?? null; ?>
+                                <?php if (is_array($status)): ?>
+                                    <span class="fs-status-badge <?= htmlspecialchars($status['variant'], ENT_QUOTES) ?>">
+                                        <?= htmlspecialchars($status['label'], ENT_QUOTES) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </dd>
+                        </div>
+                    <?php endforeach; ?>
+                </dl>
+            </aside>
         </div>
     </section>
 
-    <section class="adminer-section">
-        <h2>Perintah Cepat</h2>
-        <div class="adminer-grid">
-            <?php foreach ($quickCommands as $command): ?>
-                <article class="terminal-card">
-                    <header><?= $h($command['label']) ?></header>
-                    <pre><code><?= $h($command['command']) ?></code></pre>
+    <section class="fs-section">
+        <div class="fs-container">
+            <h2>Ringkasan Stack</h2>
+            <div class="fs-card-grid">
+                <article class="fs-card">
+                    <h3>Layanan Utama</h3>
+                    <ul class="fs-service-list">
+                        <?php foreach ($primaryServices as $service): ?>
+                            <li class="fs-service-item">
+                                <div class="fs-service-header">
+                                    <strong><?= htmlspecialchars($service['label'], ENT_QUOTES) ?></strong>
+                                    <?php if (!empty($service['status'])): ?>
+                                        <span class="fs-status-badge <?= htmlspecialchars($service['status']['variant'], ENT_QUOTES) ?>">
+                                            <?= htmlspecialchars($service['status']['label'], ENT_QUOTES) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (!empty($service['description'])): ?>
+                                    <p class="fs-service-description"><?= htmlspecialchars($service['description'], ENT_QUOTES) ?></p>
+                                <?php endif; ?>
+                                <?php if (!empty($service['path'])): ?>
+                                    <code class="fs-path"><?= $service['path'] ?></code>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
                 </article>
-            <?php endforeach; ?>
-        </div>
-    </section>
 
-    <section class="adminer-section" id="recovery">
-        <h2>Skrip Pemulihan User dev</h2>
-        <article class="terminal-card">
-            <header>Recovery Script</header>
-            <pre><code><?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?></code></pre>
-        </article>
-        <p class="note">Cadangkan hasil dump ke <code class="path"><?= $formatPath($backupFolder) ?></code>, misalnya <code><?= $h($backupExampleName) ?></code>.</p>
+                <article class="fs-card">
+                    <h3>Direktori &amp; Konfigurasi</h3>
+                    <dl class="fs-definition-list">
+                        <?php foreach ($adminerConfigTable as $entry): ?>
+                            <div class="fs-definition-item">
+                                <dt><?= htmlspecialchars($entry['label'], ENT_QUOTES) ?></dt>
+                                <dd>
+                                    <?php if (!empty($entry['code'])): ?>
+                                        <code class="fs-path"><?= $entry['value'] ?></code>
+                                    <?php else: ?>
+                                        <?= htmlspecialchars($entry['value'], ENT_QUOTES) ?>
+                                    <?php endif; ?>
+                                </dd>
+                            </div>
+                        <?php endforeach; ?>
+                    </dl>
+                </article>
+
+                <article class="fs-card">
+                    <h3>Kredensial Dev</h3>
+                    <dl class="fs-credentials">
+                        <div class="fs-credential-row">
+                            <dt>Server</dt>
+                            <dd>
+                                <code><?= htmlspecialchars($defaultServer, ENT_QUOTES) ?></code>
+                                <span class="fs-divider">/</span>
+                                <code>localhost</code>
+                            </dd>
+                        </div>
+                        <div class="fs-credential-row">
+                            <dt>Port</dt>
+                            <dd><code><?= htmlspecialchars($stackDbPort, ENT_QUOTES) ?></code></dd>
+                        </div>
+                        <div class="fs-credential-row">
+                            <dt>Username</dt>
+                            <dd><code><?= htmlspecialchars($defaultUser, ENT_QUOTES) ?></code></dd>
+                        </div>
+                        <div class="fs-credential-row">
+                            <dt>Password</dt>
+                            <dd><code><?= htmlspecialchars($defaultPassword, ENT_QUOTES) ?></code></dd>
+                        </div>
+                    </dl>
+                    <p class="fs-card-note">Jika perlu membuat ulang user <code>dev</code>, jalankan skrip berikut di terminal:</p>
+                    <pre class="fs-terminal"><code><?= htmlspecialchars($createUserSql, ENT_NOQUOTES) ?></code></pre>
+                </article>
+
+                <article class="fs-card">
+                    <h3>Langkah Selanjutnya</h3>
+                    <ul class="fs-checklist">
+                        <?php foreach ($checklistItems as $item): ?>
+                            <li><?= $item ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </article>
+            </div>
+        </div>
     </section>
 </main>
 
-<footer class="adminer-footer">
-    FerroSilicon • <?= date('Y') ?> • Bantuan Adminer untuk tim pengembang lokal
+<footer class="fs-footer">
+    <div class="fs-container">
+        FerroSilicon • <?= date('Y') ?> • Lingkungan pengembangan untuk Apple Silicon
+    </div>
 </footer>
 </body>
 </html>
