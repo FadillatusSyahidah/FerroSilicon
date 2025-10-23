@@ -1,0 +1,134 @@
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #f3ede2;
+  color: #1f2836;
+  line-height: 1.6;
+}
+
+a {
+  color: #1c3a68;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+#menu {
+  background: #152d63;
+  color: #ffffff;
+  border-bottom: 4px solid #f97316;
+}
+
+#menu a {
+  color: #e4ecfb;
+}
+
+#menu a:hover,
+#menu a:focus,
+#menu h1 a,
+#menu h1 a:hover {
+  color: #ffffff;
+}
+
+#content {
+  background: #ffffff;
+  border: 1px solid #d8dee9;
+  border-radius: 12px;
+  box-shadow: 0 20px 40px rgba(21, 45, 83, 0.12);
+  margin: 24px;
+  padding: 28px;
+}
+
+#breadcrumb a {
+  color: #1c3a68;
+}
+
+table {
+  border-color: #d8dee9;
+}
+
+th {
+  background: #eef3fb;
+  color: #1f2836;
+}
+
+td,
+th {
+  padding: 8px 10px;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #1c3a68;
+  box-shadow: 0 0 0 2px rgba(28, 58, 104, 0.14);
+  outline: none;
+}
+
+button,
+input[type="submit"],
+input[type="button"] {
+  background: #f97316;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 8px 16px;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover {
+  background: #ea580c;
+  transform: translateY(-1px);
+}
+
+fieldset {
+  border: 1px solid #d8dee9;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+
+legend {
+  font-weight: 600;
+  color: #1c3a68;
+}
+
+.logout,
+.lang {
+  color: #c4d4ed;
+}
+
+.tabs a {
+  background: rgba(28, 58, 104, 0.08);
+  color: #1f2836;
+  border: 1px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 6px 12px;
+  margin-right: 4px;
+}
+
+.tabs a.current {
+  background: #ffffff;
+  border-color: #d8dee9;
+  border-bottom-color: #ffffff;
+  box-shadow: 0 4px 12px rgba(21, 45, 83, 0.08);
+}
+
+.tabs a:hover {
+  background: rgba(28, 58, 104, 0.12);
+}

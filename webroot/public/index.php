@@ -47,8 +47,7 @@ $dbSocket = getenv('STACK_DB_SOCKET') ?: ($stackHome . '/var/run/mariadb.sock');
 
 $helperUrl = sprintf('https://127.0.0.1:%s/adminer/', $httpsPort);
 $adminerUrl = sprintf('https://127.0.0.1:%s/adminer/%s', $httpsPort, rawurlencode($adminerFilename));
-$previewLocalUrl = sprintf('https://127.0.0.1:%s/', $httpsPort);
-$previewHostUrl = sprintf('https://%s:%s', $defaultDomain, $httpsPort);
+$phpInfoUrl = sprintf('https://127.0.0.1:%s/adminer/phpinfo.php', $httpsPort);
 $documentationUrl = 'https://github.com/GarisNOL/FerroSilicon';
 
 $pdoStatus = [
@@ -117,47 +116,22 @@ $formatPath = static function (string $path) use ($nicePath): string {
 };
 
 $heroNotes = [
-    'Gunakan tombol di atas untuk berpindah antara Adminer, preview situs, dan dokumentasi.',
+    'Gunakan tombol di atas untuk mengelola database dan membuka dokumentasi.',
     'Cek status layanan terlebih dahulu agar lingkungan siap sebelum mulai coding.',
 ];
 
-$topbarLinks = [
-    [
-        'label' => 'Preview',
-        'href' => $previewLocalUrl,
-    ],
-    [
-        'label' => 'Adminer Helper',
-        'href' => $helperUrl,
-    ],
-    [
-        'label' => 'Adminer',
-        'href' => $adminerUrl,
-        'target' => '_blank',
-    ],
-    [
-        'label' => 'Dokumentasi',
-        'href' => $documentationUrl,
-        'target' => '_blank',
-    ],
-];
+// Tidak ada menu di topbar/header — semua tombol hanya di hero
+$topbarLinks = [];
 
 $heroActions = [
     [
-        'label' => 'Adminer Helper',
+        'label' => 'FerroSilicon Friends',
         'href' => $helperUrl,
-        'style' => 'primary',
-    ],
-    [
-        'label' => 'Buka Adminer',
-        'href' => $adminerUrl,
-        'target' => '_blank',
         'style' => 'secondary',
     ],
     [
-        'label' => 'Preview Situs',
-        'href' => $previewHostUrl,
-        'target' => '_blank',
+        'label' => 'PHP Info',
+        'href' => $phpInfoUrl,
         'style' => 'secondary',
     ],
     [
@@ -165,6 +139,12 @@ $heroActions = [
         'href' => $documentationUrl,
         'target' => '_blank',
         'style' => 'secondary',
+    ],
+    [
+        'label' => 'PHPMyAdmin',
+        'href' => $adminerUrl,
+        'target' => '_blank',
+        'style' => 'primary',
     ],
 ];
 
@@ -265,12 +245,7 @@ SQL;
 
 $checklistItems = [
     'Jalankan <code>./scripts/ferroctl status</code> untuk memastikan semua layanan aktif.',
-    sprintf(
-        'Akses preview lokal di <code class="fs-path">%s</code> atau domain <code class="fs-path">%s</code>.',
-        htmlspecialchars($previewLocalUrl, ENT_QUOTES),
-        htmlspecialchars($previewHostUrl, ENT_QUOTES)
-    ),
-    'Gunakan Adminer Helper untuk memantau kredensial dan membuat database tambahan.',
+    'Gunakan FerroSilicon Friends untuk memantau kredensial dan membuat database tambahan.',
     'Aktifkan OPcache &amp; JIT bila diperlukan untuk simulasi performa produksi.',
 ];
 ?>
